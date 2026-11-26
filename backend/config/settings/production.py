@@ -267,6 +267,17 @@ EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
 )
 
+# Can this server actually deliver a transactional mail? Without a real SMTP
+# host the password-reset endpoint would accept a request and drop the mail,
+# and the restaurant owner would wait for a message that never comes. So the
+# flag is derived from the host and can be forced with the env var.
+EMAIL_DELIVERY_ENABLED = os.environ.get(
+    "EMAIL_DELIVERY_ENABLED",
+    "1"
+    if (EMAIL_HOST or "").strip().lower() not in {"", "localhost", "127.0.0.1"}
+    else "0",
+) == "1"
+
 
 # ---------------------------------------------------------------------------
 # Optional Sentry (D-019 follow-up is monitoring scope; this is the wiring)

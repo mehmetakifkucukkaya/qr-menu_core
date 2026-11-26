@@ -25,7 +25,7 @@
  *  - Centralises CSRF handling in one file.
  */
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
@@ -83,6 +83,177 @@ export interface LoginActionResult {
   error?: string;
   /** Echoed back so the client can keep the email prefilled. */
   email?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Password reset ("şifremi unuttum")
+//
+// The restaurant owner resets their own password by mail, so a forgotten
+// password stops being an agency support ticket.
+//
+// The request endpoint is CSRF-exempt on the backend (a DRF view without
+// SessionAuthentication), so no token is needed here - but the client IP is
+// forwarded, because the backend throttles per visitor and behind Caddy
+// every request would otherwise look like the Next.js server.
+// ---------------------------------------------------------------------------
+
+export interface PasswordResetRequestResult {
+  ok: boolean;
+  error?: string;
+  /** Echoed back so the form can keep the address. */
+  email?: string;
+  /** The server cannot deliver mail at all (no SMTP host configured). */
+  unavailable?: boolean;
+}
+
+export interface PasswordResetConfirmResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** The visitor's address as Caddy saw it - the backend throttles on it. */
+function forwardedForHeader(): Record<string, string> {
+  const forwarded = headers().get("x-forwarded-for");
+  return forwarded ? { "X-Forwarded-For": forwarded } : {};
+}
+
+export async function requestPasswordResetAction(
+  _prev: PasswordResetRequestResult | undefined,
+  formData: FormData,
+): Promise<PasswordResetRequestResult> {
+  const email = String(formData.get("email") ?? "").trim();
+
+  if (!email) {
+    return { ok: false, error: "E-posta adresi zorunludur.", email };
+  }
+
+  try {
+    const response = await fetch(
+      `${resolveBaseUrl()}/api/v1/auth/password/reset`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...forwardedForHeader(),
+        },
+        body: JSON.stringify({ email }),
+        redirect: "manual",
+      },
+    );
+
+    if (response.status === 503) {
+      // The backend says it cannot deliver mail (no SMTP host). Telling the
+      // owner "we sent you a mail" would be a lie they would report back.
+      return {
+        ok: false,
+        unavailable: true,
+        email,
+        error:
+          "Şifre sıfırlama e-postası şu an gönderilemiyor. Ajansınızla iletişime geçin.",
+      };
+    }
+    if (response.status === 429) {
+      return {
+        ok: false,
+        email,
+        error:
+          "Çok fazla deneme yaptınız. Lütfen bir saat sonra tekrar deneyin.",
+      };
+    }
+    if (!response.ok) {
+      let message = "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.";
+      try {
+        const body = (await response.json()) as {
+          error?: { code: string; message: string };
+          detail?: string;
+        };
+        if (body.error?.message) message = body.error.message;
+        else if (body.detail) message = body.detail;
+      } catch {
+        // body wasn't JSON; keep the default.
+      }
+      return { ok: false, error: message, email };
+    }
+
+    // The backend answers the same way for every address, so this message
+    // must not promise anything about the account either.
+    return { ok: true, email };
+  } catch {
+    return {
+      ok: false,
+      email,
+      error: "Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.",
+    };
+  }
+}
+
+export async function resetPasswordAction(
+  _prev: PasswordResetConfirmResult | undefined,
+  formData: FormData,
+): Promise<PasswordResetConfirmResult> {
+  const uid = String(formData.get("uid") ?? "");
+  const token = String(formData.get("token") ?? "");
+  const newPassword = String(formData.get("new_password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
+
+  if (!uid || !token) {
+    return {
+      ok: false,
+      error:
+        "Şifre sıfırlama bağlantısı eksik. Lütfen e-postadaki bağlantıyı tekrar açın.",
+    };
+  }
+  if (!newPassword) {
+    return { ok: false, error: "Yeni şifre zorunludur." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { ok: false, error: "Şifreler aynı değil." };
+  }
+
+  try {
+    const response = await fetch(
+      `${resolveBaseUrl()}/api/v1/auth/password/reset/confirm`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...forwardedForHeader(),
+        },
+        body: JSON.stringify({ uid, token, new_password: newPassword }),
+        redirect: "manual",
+      },
+    );
+
+    if (response.status === 429) {
+      return {
+        ok: false,
+        error: "Çok fazla deneme yaptınız. Lütfen biraz sonra tekrar deneyin.",
+      };
+    }
+    if (!response.ok) {
+      let message = "Şifre sıfırlanamadı. Lütfen tekrar deneyin.";
+      try {
+        const body = (await response.json()) as {
+          error?: { code: string; message: string };
+          detail?: string;
+        };
+        if (body.error?.message) message = body.error.message;
+        else if (body.detail) message = body.detail;
+      } catch {
+        // body wasn't JSON; keep the default.
+      }
+      return { ok: false, error: message };
+    }
+
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: "Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.",
+    };
+  }
 }
 
 /**

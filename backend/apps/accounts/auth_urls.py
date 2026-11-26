@@ -7,6 +7,8 @@ from .auth_views import (
     LoginView,
     LogoutView,
     PasswordChangeView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
     SignupView,
     SlugAvailabilityView,
 )
@@ -19,6 +21,18 @@ urlpatterns = [
         "password/change",
         PasswordChangeView.as_view(),
         name="auth-password-change",
+    ),
+    # "Şifremi unuttum" — the owner resets their own password by mail, so a
+    # forgotten password stops being an agency support ticket.
+    path(
+        "password/reset",
+        PasswordResetRequestView.as_view(),
+        name="auth-password-reset-request",
+    ),
+    path(
+        "password/reset/confirm",
+        PasswordResetConfirmView.as_view(),
+        name="auth-password-reset-confirm",
     ),
     # Sprint C1 — self-serve onboarding step 1 (slug availability check).
     path(

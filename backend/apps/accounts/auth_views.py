@@ -8,6 +8,8 @@ the csrftoken cookie, then echo it in the ``X-CSRFToken`` header.
 
 from __future__ import annotations
 
+import logging
+
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
@@ -21,11 +23,20 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.billing.constants import BASIC
+from apps.core.throttling import ClientIpScopedRateThrottle, EmailScopedRateThrottle
 from apps.organizations.reserved import is_reserved
 from rest_framework.views import APIView
 
+from .password_reset import (
+    PasswordResetError,
+    confirm_password_reset,
+    email_backend_ready,
+    request_password_reset,
+)
 from .serializers import LoginSerializer, UserSerializer
 from .services import get_active_membership, resolve_membership_state, session_age_for
+
+logger = logging.getLogger(__name__)
 
 
 def _error(code: str, message: str, http_status: int) -> Response:
@@ -165,6 +176,93 @@ class PasswordChangeView(APIView):
         update_session_auth_hash(request, user)
         return Response(
             {"data": {"ok": True}, "meta": {"request_id": request.META.get("HTTP_X_REQUEST_ID", "")}}
+        )
+
+
+class PasswordResetRequestView(APIView):
+    """POST /api/v1/auth/password/reset — send a "şifremi unuttum" link.
+
+    Body ``{"email": "..."}``.
+
+    The answer is the same for every address — known, unknown or deactivated
+    — so the endpoint cannot be used to find out who has an account here.
+    The one exception is a *server* that cannot deliver mail at all: then we
+    say so (503) instead of pretending a mail is on its way, because a
+    restaurant owner waiting for a mail that never comes is a support ticket
+    we created ourselves.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [
+        ClientIpScopedRateThrottle,
+        EmailScopedRateThrottle,
+    ]
+    throttle_scope = "password_reset_request"
+
+    def post(self, request: Request) -> Response:
+        data = request.data if hasattr(request.data, "get") else {}
+        email = (data.get("email") or "").strip()
+
+        if not email:
+            return _error(
+                "auth.email_required",
+                "E-posta adresi zorunludur.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not email_backend_ready():
+            logger.error(
+                "Password reset requested but EMAIL_BACKEND/EMAIL_HOST are not "
+                "configured for delivery - set them in .env.production."
+            )
+            return _error(
+                "auth.email_unavailable",
+                "Şifre sıfırlama e-postası şu an gönderilemiyor. Ajansınızla iletişime geçin.",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        request_password_reset(email=email)
+        # Always the same answer, whoever the address belongs to.
+        return Response(
+            {
+                "data": {"ok": True},
+                "meta": {"request_id": request.META.get("HTTP_X_REQUEST_ID", "")},
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """POST /api/v1/auth/password/reset/confirm — set the new password.
+
+    Body ``{"uid": "...", "token": "...", "new_password": "..."}``. The uid
+    and token come from the link in the mail; the token is single-use in
+    practice because changing the password invalidates it.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ClientIpScopedRateThrottle]
+    throttle_scope = "password_reset_confirm"
+
+    def post(self, request: Request) -> Response:
+        data = request.data if hasattr(request.data, "get") else {}
+        uid = data.get("uid") or ""
+        token = data.get("token") or ""
+        new_password = data.get("new_password") or ""
+
+        try:
+            confirm_password_reset(uid=uid, token=token, new_password=new_password)
+        except PasswordResetError as exc:
+            return _error(exc.code, exc.message, exc.http_status)
+
+        return Response(
+            {
+                "data": {"ok": True},
+                "meta": {"request_id": request.META.get("HTTP_X_REQUEST_ID", "")},
+            },
+            status=status.HTTP_200_OK,
         )
 
 

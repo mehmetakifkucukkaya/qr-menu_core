@@ -77,8 +77,13 @@ Biten denemeleri her gün `basic`'e düşüren komutu cron'a koyun (plan okunurk
 
 ## 6. Şifre sıfırlama
 
+**Önce müşteri kendisi yapar.** Giriş ekranındaki **Şifremi unuttum** bağlantısından e-posta ile yeni şifresini belirler (`/password/forgot` → `/password/reset`). Bu akış SMTP kuruluysa çalışır; bağlantı 72 saat geçerli ve tek kullanımlıktır.
+
+* **Müşteriye destek olmak:** "Giriş ekranında **Şifremi unuttum** bağlantısı var, e-postanıza sıfırlama bağlantısı gelecek" deyin. Gelen kutusu ve spam kontrolü.
 * **Sahip:** İşletmeler listesinde tek işletme seçin, eylem **Sahibin şifresini sıfırla**. Yeni geçici şifre bir sonraki ekranda bir kez görünür; sahibin açık oturumları kapanır.
 * **Mutfak, personel, yönetici:** sahip kendi **Ekip** sayfasından sıfırlar.
+
+> E-posta gitmiyorsa sunucuda SMTP yoktur (`docs/DEPLOYMENT.md` §2.5 "Mail delivery"). O durumda elle sıfırlama yolunu kullanın.
 
 ## 7. Denetim kaydı ve kullanım
 

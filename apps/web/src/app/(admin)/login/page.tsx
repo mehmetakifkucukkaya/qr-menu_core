@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import Link from "next/link";
 
 import { LoginForm } from "./LoginForm";
 import { fetchCurrentUser, AdminApiError } from "@/lib/api-admin";
@@ -149,7 +150,16 @@ export default async function LoginPage({ searchParams }: PageProps) {
             <LoginForm nextPath={nextPath} demoHint={demoHint} />
           </div>
 
-          <p className="mt-8 text-center text-sm text-muted">
+          <p className="mt-6 text-center text-sm text-muted">
+            <Link
+              href="/password/forgot"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Şifremi unuttum
+            </Link>
+          </p>
+
+          <p className="mt-4 text-center text-sm text-muted">
             Sorun mu yaşıyorsunuz?{" "}
             <a
               href="mailto:support@qr-menu.local"

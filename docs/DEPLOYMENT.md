@@ -186,7 +186,7 @@ Required edits:
 | `PUBLIC_BASE_URL` | `https://menu.example.com` | printed into every QR code; the backend refuses to start if missing or `localhost` |
 | `PAYMENT_FERNET_KEY` | 44-char Fernet key | required even with payments off (see `.env.production.example` for how to generate) |
 | `DOMAIN` | `menu.example.com` | matches the DNS A record |
-| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | your SMTP provider | customer magic-link login e-mails; failures are logged by the backend |
+| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | your SMTP provider | customer magic-link login **and** the "şifremi unuttum" password-reset mail; without an SMTP host the reset endpoint answers 503 instead of pretending a mail is on its way |
 
 > **Always pass `--env-file .env.production`** to `docker compose` (every command
 > below does). Compose reads `.env`, not `.env.production`, for the `${VAR}`
@@ -204,6 +204,37 @@ Expected output:
 ```
 ✅ All required variables present
 ```
+
+#### Mail delivery (SMTP)
+
+The agency runs this product as a *service*, so the server has to be able to
+send mail: the customer magic-link login and the "şifremi unuttum" password
+reset both go out by e-mail. Without a real SMTP host the reset endpoint
+answers **503** ("e-posta gönderilemiyor") instead of quietly dropping the
+mail — every forgotten password would come back to you as a support ticket.
+
+| Var | Example | Notes |
+|---|---|---|
+| `EMAIL_HOST` | `smtp.example.com` | required; production derives `EMAIL_DELIVERY_ENABLED` from it |
+| `EMAIL_PORT` | `587` | 587 + STARTTLS (default). For implicit TLS (465): `EMAIL_USE_SSL=1`, `EMAIL_USE_TLS=0` |
+| `EMAIL_HOST_USER` | `postmaster@example.com` | the sending account |
+| `EMAIL_HOST_PASSWORD` | provider secret | use an app password if the provider has 2FA |
+| `DEFAULT_FROM_EMAIL` | `destek@example.com` | the sender your customers see — use a real address, not `noreply@qrmenu.local` |
+| `EMAIL_DELIVERY_ENABLED` | `1` | `0` switches the reset flow off entirely |
+
+Test it from the server before you promise a restaurant owner that they can
+reset their password themselves:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.production.yml exec backend \
+    python manage.py shell -c "
+from django.core.mail import send_mail
+send_mail('QR Menü test', 'SMTP çalışıyor.', 'destek@example.com', ['destek@example.com'], fail_silently=False)
+print('mail gitti')"
+```
+
+If the provider needs SPF/DKIM records for the sending domain, add them before
+the first real customer — otherwise the reset mails land in spam.
 
 ### 2.6 Confirm DNS
 
@@ -507,7 +538,7 @@ docker compose --env-file .env.production -f docker-compose.production.yml exec 
 ### 6.2 Database rollback (expensive, last resort)
 
 Only needed if a migration corrupted data or if you rolled code back
-past a destructive migration. Use the [backup from §5.3](#53-restore-drill).
+past a destructive migration. Use the [restore drill from §5.4](#54-restore-drill).
 
 ### 6.3 Hetzner snapshot (nuclear option)
 

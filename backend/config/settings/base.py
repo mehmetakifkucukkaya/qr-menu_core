@@ -301,6 +301,14 @@ EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
 EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", default=False)
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
 
+# Can this installation deliver a transactional mail at all? The password
+# reset endpoint answers 503 when it cannot, so a restaurant owner is not
+# left waiting for a mail that never arrives. Production derives the flag
+# from the SMTP host (see settings/production.py); locally the console
+# backend prints the mail into the backend log, which is enough to test the
+# flow by hand. Set EMAIL_DELIVERY_ENABLED=0 to switch the flow off entirely.
+EMAIL_DELIVERY_ENABLED = _env_bool("EMAIL_DELIVERY_ENABLED", default=True)
+
 # End-customer session cookie. Distinct from ``SESSION_COOKIE_NAME`` so
 # the platform admin session and the customer session can coexist on
 # the same browser without one invalidating the other (V1 keeps admin
@@ -434,6 +442,14 @@ REST_FRAMEWORK = {
         # Pilot readiness — password change by a signed-in user. Stops a
         # hijacked session from brute-forcing the current password.
         "password_change": "10/hour",
+        # Password reset by mail. The request endpoint always answers 200
+        # (enumeration-safe), so the throttle is the only signal that the
+        # limit was hit — 5/hour/IP is enough for a real owner and slow
+        # enough for a mail-bomb script.
+        "password_reset_request": "5/hour",
+        # The confirm endpoint takes a token: 10/hour/IP leaves room for a
+        # mistyped password but stops a token-guessing loop.
+        "password_reset_confirm": "10/hour",
     },
     # SessionAuth enforces CSRF on unsafe methods (POST/PUT/PATCH/DELETE).
     # This is the default but made explicit so future contributors don't relax it.

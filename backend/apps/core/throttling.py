@@ -19,7 +19,7 @@ from __future__ import annotations
 import hmac
 
 from django.conf import settings
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
 INTERNAL_TOKEN_HEADER = "HTTP_X_INTERNAL_TOKEN"
 
@@ -45,3 +45,51 @@ class InternalExemptAnonRateThrottle(AnonRateThrottle):
         if is_trusted_internal_request(request):
             return True
         return super().allow_request(request, view)
+
+
+def client_ip(request) -> str:
+    """The originating visitor's address.
+
+    Behind Caddy every browser shares the proxy's ``REMOTE_ADDR``, so the
+    stock DRF throttle counts all visitors of all businesses together - one
+    customer's five requests would lock out every other customer. Caddy
+    (and Cloudflare in front of it) pass the real address in the first hop
+    of ``X-Forwarded-For``.
+    """
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "") or ""
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return (request.META.get("REMOTE_ADDR", "") or "").strip()
+
+
+class ClientIpScopedRateThrottle(ScopedRateThrottle):
+    """``ScopedRateThrottle`` keyed on the real visitor, not on the proxy.
+
+    Same rate as the stock throttle, but the bucket belongs to the person
+    instead of to the whole installation.
+    """
+
+    def get_ident(self, request):
+        return client_ip(request) or "unknown"
+
+
+class EmailScopedRateThrottle(ScopedRateThrottle):
+    """``ScopedRateThrottle`` keyed on the address in the request body.
+
+    For "send me a reset link" the meaningful limit is per address: three
+    mails an hour to the same account is a person who forgot their password,
+    ten is a script. The IP bucket stays as the outer bound.
+    """
+
+    def get_cache_key(self, request, view):
+        ident = ""
+        data = getattr(request, "data", None)
+        if hasattr(data, "get"):
+            raw = data.get("email") or ""
+            if isinstance(raw, str):
+                ident = raw.strip().lower()
+        if not ident:
+            return super().get_cache_key(request, view)
+        return self.cache_format % {"scope": self.scope, "ident": ident}

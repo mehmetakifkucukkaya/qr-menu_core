@@ -64,11 +64,14 @@ def test_the_owner_signs_in_with_the_printed_password_and_must_change_it():
     assert me["full_name"] == "Pilot Sahibi"
 
 
-def test_the_plain_output_is_a_readable_turkish_card():
+def test_the_plain_output_is_a_readable_turkish_card(settings):
+    # The card prints absolute links, so it prints the origin this
+    # installation is configured with - not a hard-coded one.
+    settings.PUBLIC_BASE_URL = "https://menu.example.com"
     text = _run(*PILOT, "--plan", "pro", "--modules", "orders,loyalty")
     user = User.objects.get(email="owner@pilot.test")
     assert "Müşteri açıldı: Pilot Kafe (pilot-kafe)" in text
-    assert "http://localhost:3000/login" in text
+    assert "https://menu.example.com/login" in text
     assert "owner@pilot.test" in text
     assert "bir kez gösterilir" in text
     assert "orders, loyalty" in text

@@ -1031,3 +1031,49 @@ Retention (`find -mtime +N -delete`) dump **başarılı olduktan sonra** çalı�
 - **Yedeği şifrelemek** — düşünüldü, V1'e alınmadı (offsite kopya diskinde duruyor; şifreleme sonraki iterasyonun işi).
 
 ---
+
+# D-050 — Şifre Sıfırlama: Müşteri Kendisi E-Postayla Sıfırlar
+
+**Tarih:** 2026-11-25
+
+**Bağlam:** Ajans **hizmeti** satıyor. "Şifremi unuttum" diyen bir restoran sahibi bugün tek yoldan çözülüyordu: ajans Django admin'e girip **elle** geçici şifre veriyordu. Her unutulan şifre = ajans işi. Pilot tasarımı bunu bilinçli olarak "kapsam dışı" bırakmıştı ("e-posta gönderimi (şifre sıfırlama elle)"), çünkü pilot müşteri sayısı azdı; ama hizmette bu "az" değil, her müşteri için tekrarlayan destek yükü.
+
+Ayrıca e-posta altyapısı **zaten vardı**: `apps/account/services.py` içinde müşteri magic-link'i SMTP üzerinden gidiyordu, `EMAIL_*` değişkenleri `base.py`'de tanımlıydı. Eksik olan tek şey akışın kendisiydi.
+
+**Karar 1: Uçlar `apps/accounts` içinde, Django'nun kendi token üreticisiyle.**
+- `POST /api/v1/auth/password/reset` → `uid` + `token` içeren tek kullanımlık bağlantı gönderir.
+- `POST /api/v1/auth/password/reset/confirm` → yeni şifreyi yazar.
+
+Token `django.contrib.auth.tokens.default_token_generator`'dır: HMAC(user id + parola hash'i + son giriş). **Parola değişince token geçersizleşir** — yani bağlantı fiilen tek kullanımlıktır ve ileri gönderilmiş bir mail işe yaramaz. `PASSWORD_RESET_TIMEOUT` (Django varsayılanı 72 saat) geçerlilik süresi.
+
+**Karar 2: Hesap sayımı (enumeration) yok.**
+İstek ucu **her adres için aynı cevabı** verir: bilinmeyen e-posta, devre dışı hesap, gerçek hesap — hepsi `200 {"ok": true}`. Mail yalnız gerçek hesapta gönderilir ama cevap farkı yoktur. Tek istisna: **sunucunun mail gönderememesi** (SMTP host yok) → `503 auth.email_unavailable`. Bu bir hesap değil, sunucu gerçeğidir; amaç müşteriyi "mail gönderildi" diye kandırmadan gerçeği söylemek. Bunu yapmazsak her unutulan şifre "neden mail gelmedi?" diye geri gelir.
+
+**Karar 3: Şifre değişimi mevcut oturumları da öldürür.**
+`user.set_password()` parola hash'ini değiştirir → Django'nun session auth hash'i değişir → o kullanıcının **diğer açık oturumları** düşer. Çalınmış bir oturum, şifre sıfırlamadan sonra hayatta kalamaz (test: `test_the_other_sessions_of_the_user_die_with_the_password`).
+
+**Karar 4: Gerçek ziyaretçi IP'si üzerinden throttle.**
+Stok DRF throttle'u `REMOTE_ADDR` kullanır. Caddy'nin arkasında **bütün ziyaretçiler aynı IP'yi görür** → bir müşterinin 5 isteği tüm siteyi kilitler. Bu yüzden:
+- `apps/core/throttling.py` → `ClientIpScopedRateThrottle` (`X-Forwarded-For` ilk hop) ve `EmailScopedRateThrottle` (istekteki adres).
+- İstek ucu iki bucket'ı birlikte kullanır: **istemci IP'si başına 5/saat** + **adres başına 5/saat**.
+- Next.js sunucu action'ı çağrının `x-forwarded-for` başlığını geriye taşır, yoksa her istek Next sunucusundan gelmiş gibi görünür.
+
+**Karar 5: Audit olayı işletmenin akışına yazılır.**
+İstek ve tamamlama, `record_event` ile "updated" + `{"change": "password_reset_requested"}` olarak yazılır. Ajans "sahip bu sıfırlamayı istedi mi?" sorusunu tahminle değil kayıtla cevaplar.
+
+**Doğrulama:**
+- `backend/apps/accounts/tests/test_password_reset.py` — **yeni**, 10 test: bilinen/bilinmeyen adres aynı cevap, mail bağlantıyı taşıyor, yeni şifre çalışıyor/eskisi çalışmıyor, **bağlantı iki kez kullanılamıyor**, bozuk token reddediliyor, zayıf şifre reddediliyor, devre dışı hesaba mail gitmiyor, mail gönderemeyen sunucu 503 döner, istek throttlenir, diğer oturumlar ölür.
+- Uçtan uca (yerel yığın): istek → backend logunda mail (link `http://localhost:3100/password/reset?uid=…&token=…`) → confirm `{"ok": true}` → **yeni şifreyle giriş 200**, eski şifreyle giriş **401**.
+- Frontend: `/password/forgot` ve `/password/reset` sayfaları üretim build'inde derlendi (`ƒ /password/forgot`, `ƒ /password/reset`), giriş ekranına "Şifremi unuttum" bağlantısı eklendi; `tsc --noEmit` ve `next lint` temiz.
+- `apps/web/e2e/password-reset.spec.ts` — **yeni** browser testi: istek sayfası "E-posta gönderildi" der, tokensiz sayfa kendini açıklar, bozuk token backend'in okunabilir mesajıyla reddedilir.
+
+**Operasyon tarafı:** SMTP zorunlu hale geldi. `scripts/validate_prod_env.sh` artık SMTP host'u yoksa uyarır ("her unutulan şifre bir destek talebine dönüşür"), `docs/DEPLOYMENT.md` §2.5'e "Mail delivery (SMTP)" bölümü eklendi (SPF/DKIM notuyla), `.env.production.example` ve `AGENCY_RUNBOOK.md` §6 güncellendi.
+
+**Alternatifler:**
+- **Elle prosedürü bırakmak, sadece runbook'u sıkılaştırmak** — reddedildi. Elle yol her unutulan şifrede ajans saati demek; hizmetin maliyeti doğrudan bu yükle bağlı.
+- **Django'nın hazır `PasswordResetView`'unu kullanmak** — reddedildi. Django görünümü kendi şablonlarını ve kendi form akışını getirir; bu projede form yok, JSON API var ve giriş ekranı Next.js. Yarı yarıya (Django view + Next form) bir akış, iki doğrulama noktası demek.
+- **Şifre sıfırlamayı yalnız ajansa bırakmak (panelde "sahibin şifresini sıfırla")** — reddedildi. Bu yol duruyor, ama artık **ikinci yol**; müşteri kendi başına çözebildiğinde destek yükü düşer.
+- **Sıfırlama mailinde yeni şifreyi göndermek** — reddedildi. Parola e-postasıyla taşınırsa, e-posta sistemi ele geçirilmiş bir hesap tüm müşterilerin şifresini verir. Bunun yerine tek kullanımlık bir bağlantı gidiyor.
+
+---
+

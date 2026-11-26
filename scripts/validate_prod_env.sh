@@ -176,6 +176,33 @@ if [[ "$next_url" == http://* && "$next_url" != *"localhost"* ]]; then
     echo "⚠️  NEXT_PUBLIC_API_BASE_URL is http:// — should be https:// in production."
 fi
 
+# --- 5b. Mail delivery ------------------------------------------------------
+# The agency runs this as a service: the "şifremi unuttum" flow sends the
+# reset link by mail. Without an SMTP host the endpoint answers 503 instead
+# of pretending a mail is on its way - so every forgotten password lands on
+# the agency as a support ticket. That is a warning, not a blocker: a pilot
+# without mail still runs, it just does more work by hand.
+email_host=$(grep -E "^EMAIL_HOST=" "$ENV_FILE" | cut -d= -f2- || true)
+email_user=$(grep -E "^EMAIL_HOST_USER=" "$ENV_FILE" | cut -d= -f2- || true)
+email_pass=$(grep -E "^EMAIL_HOST_PASSWORD=" "$ENV_FILE" | cut -d= -f2- || true)
+delivery_flag=$(grep -E "^EMAIL_DELIVERY_ENABLED=" "$ENV_FILE" | cut -d= -f2- || true)
+
+if [[ "$delivery_flag" == "0" ]]; then
+    echo ""
+    echo "ℹ️  EMAIL_DELIVERY_ENABLED=0 - the password-reset flow is switched off."
+    echo "   Reset the password by hand (Django admin → 'Sahibin şifresini sıfırla')."
+elif [[ -z "$email_host" || "$email_host" == "__"* || "$email_host" == "localhost" ]]; then
+    echo ""
+    echo "⚠️  No SMTP host configured (EMAIL_HOST is empty)."
+    echo "   The 'şifremi unuttum' flow cannot deliver - the endpoint will answer 503."
+    echo "   Every forgotten password becomes a support ticket. See docs/DEPLOYMENT.md §2.5."
+else
+    echo "  ✅ EMAIL_HOST ($email_host)"
+    if [[ -z "$email_user" || -z "$email_pass" ]]; then
+        echo "  ⚠️  EMAIL_HOST_USER / EMAIL_HOST_PASSWORD are empty - the SMTP server will reject the mail."
+    fi
+fi
+
 # --- 6. Success -------------------------------------------------------------
 echo ""
 echo "✅ All required variables present and strong."
