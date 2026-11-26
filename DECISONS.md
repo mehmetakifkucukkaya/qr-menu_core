@@ -1077,3 +1077,82 @@ Stok DRF throttle'u `REMOTE_ADDR` kullanır. Caddy'nin arkasında **bütün ziya
 
 ---
 
+# D-051 — Demo Fotoğrafları: Gerçek Görseller, Host'tan Bağımsız Yollar, Mevcut Küçük Görsel Kuralı
+
+**Tarih:** 2026-11-26
+
+**Bağlam:** Ajans **hizmeti** satıyor; demo, birinci müşterinin kararını etkileyen tek ekran. Demo "Modern Cafe" yarım kalmış bir görsel yüzeyle açılıyordu: işletme logosu 633 baytlık kırmızı bir test yüklemesiydi, ürünlerin **hiçbirinde** fotoğraf yoktu. Kartlar "photo'suz" (tipografik satır) olarak tasarlanmıştı, ama bir menü demosunda bu, özellikle **eksik** gibi okunuyor.
+
+Bu sırada ikinci, daha sessiz bir problem vardı: demo satırları **host'un adresini taşıyan mutlak URL** ile saklanıyordu (`http://localhost:3100/demo-assets/menu/latte.webp`). Aynı veritabanı satırı başka bir host'ta (önizleme alan adı, tünel, production) açıldığında görsel 404 veriyordu. Gerçek müşterilerin fotoğrafları ise `/media/…` **göreli** yoluyla saklanıyor — yani demo, gerçek hayattan farklı bir kurala göre çalışıyordu.
+
+**Karar 1: Demo görselleri de statik frontend dosyası, ama göreli yolla saklanır.**
+`apps/web/public/demo-assets/` altındaki dosyalar `seed_demo` tarafından `/demo-assets/...` olarak (host'suz) yazılır. Tarayıcı bunu açtığı sayfaya göre çözer; aynı satır her host'ta çalışır. Open Graph / JSON-LD gibi mutlak URL gereken yerlerde `absoluteMediaUrl(origin, url)` devreye girer — zaten bu iş için yazılmıştı. Bu, gerçek upload pipeline'ının (`/media/…`) davranışıyla **birebir aynı** kural.
+
+**Karar 2: Kapak ve logo ayrı bir klasörde; yemek fotoğrafları `menu/` altında.**
+`/demo-assets/brand/` → kapak (1920×1080) ve logo (512×512). `/demo-assets/menu/` → 26 ürün fotoğrafı (900×900). Bu ayrımın sebebi bir sonraki karar.
+
+**Karar 3: Mevcut küçük görsel (thumbnail) kuralı yeniden kullanılır — yeni bir resim hattı kurulmaz.**
+Backend'in upload pipeline'ı işlenmiş fotoğrafın yanına ~400 px'lik bir `.thumb` kopyası yazar; `thumbnailSrc()` bunu bulur, `SmartImage` kartta küçük olanı ister, detay sayfasında büyüğü. Demo upload pipeline'ından **bilinçli olarak geçiyor** (taze bir klonden, medya sunucusu olmadan yeniden üretilebilmeli), ama bu kuralın **ikinci bir örneği** bedavaya geldi: `menu/thumb/<dosya>` (400 px). `thumbnailSrc()` bu ikinci şekli de tanıyor; küçük görsel yoksa `SmartImage` tam dosyaya düşüyor (mevcut hata kurtarma yolu).
+
+Ölçülen etki: menü sayfasının fotoğraf yükü **~1,6 MB → ~0,4 MB** (25 ürün × 900 px yerine 400 px).
+
+**Karar 4: `next/image` **getirilmedi.**
+Gerekçe: bu projede küçük görsel sorunu **zaten** çözülmüştü (400 px `.thumb` kopyası; kart 104 px, dosya 400 px). `next/image` buna bir şey katmazdı; karşılığında (a) çalışma zamanında bir image optimizer + `sharp` bağımlılığı Docker imajına giriyordu, (b) `<img src>` URL'i `/_next/image?url=…` biçimine dönüşüyor ve browser testlerinin sabitlediği kaynak biçimini (`/media/tenants/….thumb.png`) bozuyordu, (c) başarısız optimizer sessizce boş kutu yerine 404 fotoğraf demek. Değer/bedel dengesini görmedikçe mevcut hattı bozmak yanlış olurdu.
+
+**Doğrulama:**
+- `apps/web/src/lib/media-url.test.ts` — demo küçük görsel kuralı için **3 yeni test** (13/13 yeşil).
+- Demo seed'i canlı veritabanında yeniden çalıştırıldı: 25/25 ürün, kapak ve logo yeni yollarla yazıldı; `/demo-assets/brand/*` ve `/demo-assets/menu/thumb/*` statik klasörden **200** dönüyor.
+- Tarayıcıda ölçüm: 25 kart görselinin **25'i** de küçük görseli (`/thumb/`) yüklüyor, **0** kırık görsel, **0** konsol hatası. Menü sayfasının fotoğraf yükü ~1,6 MB → ~0,4 MB.
+- `apps/web/e2e/photos.spec.ts` — akış 8h, demo artık kapak fotoğrafı taşıdığı için yeniden yazıldı: önce mevcut kapak kaldırılıyor, sonra yükleme akışı ölçülüyor, sonunda tekrar kaldırılıyor. Kapak görseli artık `data-hero-cover` ile hedefleniyor (hero'da logo da olduğu için "ilk img" seçimi belirsizleşmişti).
+
+**Alternatifler:**
+- **Unsplash / stock fotoğraf (D-006'nın planı)** — reddedildi. Dış bağlantı demo sırasında kopabilir, lisans ve hotlink kuralları satış demosuna götürülecek risk. Üretilen fotoğraflar `public/` altında, sürüm kontrolünde, host'tan bağımsız.
+- **Demo satırlarını gerçek upload pipeline'ından geçirmek** — reddedildi. Demo, taze bir klonden medya sunucusu olmadan yeniden üretilebilmeli; pipeline tenant-scoped dosya adları ve bir medya volume'ü istiyor.
+- **`next/image`** — reddedildi (Karar 4).
+- **Demo fotoğraflarını tek boyutta (400 px) saklamak** — reddedildi: detay sayfası (sheet) 900 px'lik görseli hak ediyor.
+
+**Sonuçlar:**
+- D-006'nın "ürün görselleri Unsplash" kısmı fiilen **değişti**: hepsi üretilmiş ve statik klasörde. D-006'nın "görseller `apps/web/public/demo-assets/` altında" kısmı korundu.
+- `docs/DEMO_IMAGES.md` envanteri yeniden yazıldı: gerçek dosya ağacı, ürün → dosya eşlemesi, yeniden üretme talimatı.
+
+---
+
+# D-052 — Arayüz Cilası: Self-Host Font, İki Sütunlu Hero, Akışla Açılan Panel
+
+**Tarih:** 2026-11-26
+
+**Bağlam:** Fotoğraflar düzelttikten sonra geriye kalan "amatör" his iki yerden geliyordu: (a) tipografi **dışarıdan** geliyordu — `<link>` ile Google Fonts'a istek atılıyordu (KVKK + gecikme + üçüncü taraf), (b) masaüstünde hero'nun sağ yarısı boştu — dar bir metin sütunu, altında geniş bir boşluk; "yarım tasarım" gibi okunuyordu. Yönetim panelinde ise panel **beklemeden** açılıyordu: sunucu yanıtı gelene kadar sahibi boş ekrana bakıyordu.
+
+**Karar 1: Fontlar `next/font` ile self-host edilir.**
+Playfair Display + Plus Jakarta Sans artık `<link>` ile Google'dan değil, **build sırasında** indirilip uygulamanın kendi origin'inden servis ediliyor. İki sebep: (a) KVKK — ziyaretçinin tarayıcısı üçüncü bir tarafa istek atmıyor; (b) performans — `font-display: swap` + yerel dosya = değişken font titremesi ve üçüncü taraf gecikmesi yok. `<html>` sınıfları `--font-heading` / `--font-body` değişkenlerini taşıyor; `tokens.css` yalnızca **fallback** aileleri tanımlıyor (loader ile aynı özel mülk üzerinde yarışmamak için).
+
+**Karar 2: Hero, masaüstünde iki sütun.**
+Kapak fotoğrafının altındaki kimlik bloğu `lg`'de iki sütuna ayrıldı: solda ad/açıklama/adres, sağda iletişim kutucukları (2×2). Öncesinde metin dar bir sütunda duruyor, sağ yarısı boştu — masaüstünde "yarım tasarım" gibi görünüyordu. Telefonda tek sütun korunur. Kutucuklar `lg`'de tek satırlık liste yerine 2×2 blok oluyor: dört sıra hâlinde birbirinden çok uzun, 2×2 ise bilinçli bir küme gibi görünüyor.
+
+**Karar 3: Yönetim paneli artık akışla (streaming) açılır.**
+Dashboard'ın tamamı sunucu tarafında beklemeden çizilir: `<Suspense>` iskeleti hemen gider, özet gelince yerini alır. Öncesinde sahibi 1–2 saniye boş ekrana bakıyordu. İskelet, gerçek düzeni (banner + 5 kart + aktivite paneli) birebir taklit ediyor, böylece veri geldiğinde sayfa zıplamıyor.
+
+**Karar 4: Dashboard başlığı işletmenin adı.**
+"Admin Paneli" başlığı her ekranda aynıydı ve kimin paneli olduğunu söylemiyordu. Artık başlık işletmenin adı; altındaki metin de sadeleştirildi. Metinde "**İşletmeniz için özet**" ifadesi korundu: browser testleri (admin.spec, customer.spec) özetin **yüklendiğini** bu metinle doğruluyor — metin değişince test kırılır ve kırılan şey "ekran görüntüsü" değil, "veri geldi mi" kontrolüdür.
+
+**Karar 5: Ürün listesi sayfasındaki çift "Yeni ürün" düğmesi kaldırıldı.**
+Aynı ekranda aynı etiketli iki birincil düğme vardı (sayfa başlığında ve arama/filtre çubuğunda). Sayfa başlığındaki kaldı; çubuktaki kaldırıldı.
+
+**Karar 6: Yükleme alanları `data-field` ile ayrışıyor.**
+`ImageUpload` bileşeni artık `field` alıyor ve köküne `data-field` yazıyor. İşletme formunda **iki** yükleme alanı var (logo + kapak) ve ikisinin de "Fotoğrafı kaldır" düğmesi var; testler (ve ileride scriptler) alanı belirsizlik olmadan hedefleyebilsin diye.
+
+**Doğrulama:**
+- `tsc --noEmit` ve `next lint` temiz.
+- Frontend birim testleri: 25 suite, tamamı yeşil (seo 25, feature-flags 10, roles 25, currency 9, cart-store 5, media-proxy 11, ttl-cache 6, datetime 7, set-cookie 6, trial-banner 12, upgrade-notice 10, api-plan-notices 3, media-uploader 6, signup-step1 4, signup-step5 4, cart-note 8, kitchen-ui 56).
+- Backend: 1253 passed, 2 skipped.
+- Playwright browser smoke: **46 passed** (flow 1–8, admin, müşteri, mutfak, roller, şifre sıfırlama).
+- Tarayıcıda ölçüm (yerel yığın): yatay taşma yok (mobil 0 px, masaüstü −11 px), 390×844 ekranda ilk ürün başlığı y=724 → ilk ekranda, kırık görsel 0, konsol hatası 0.
+
+**Alternatifler:**
+- **Fontları `<link>` ile bırakmak** — reddedildi: ziyaretçi tarayıcısı Google'a istek atıyor (KVKK) ve ilk boyamada metrik kayması oluyor.
+- **Hero'da metni fotoğrafın üstüne koymak (overlay)** — reddedildi: kiracının kendi kapak fotoğrafı her zaman koyu değil; kontrastı garanti etmek için metin zemini gerekirdi ve iki sütun zaten sorunu çözüyor.
+- **Dashboard'ı sunucu beklemesi olmadan tek parça göndermek** — reddedildi: 1–2 saniyelik boş ekran, panelin "ilk açılan sayfa" olması nedeniyle en pahalı yerde.
+
+**Sonuçlar:**
+- `docs/DESIGN_SYSTEM.md`'deki tipografi bölümü değişmedi: token adları (`--font-heading`, `--font-body`) aynı kaldı, yalnızca **yükleme** yöntemi değişti; özel mülk üzerinden tüketilen tüm yerler etkilenmedi.
+

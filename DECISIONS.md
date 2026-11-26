@@ -1693,3 +1693,18 @@ Local'de birden fazla Postgres instance çakışmasın diye ana stack'te host po
 - Modern Cafe demo seed: cover_image + logo placeholder — real image V2 SaaS feature
 - Sprint F polish'te Sprint E polish'te (mevzuat seed update + audit migration + Sprint E cover_image/logo upload UI) eklenebilir
 - Localtunnel eski tunnel'lar kapandı, cloudflared quick tunnel'lar aktif: https://rest-songs-departure-highways.trycloudflare.com (frontend) + https://following-compliant-binding-used.trycloudflare.com (backend)
+
+---
+
+## KARAR D-051 + D-052 — Demo Fotoğrafları ve Arayüz Cilası (2026-11-26)
+
+**Karar:** Ayrıntılı gerekçe, alternatifler ve doğrulama `DECISONS.md` dosyasında:
+**D-051** (demo fotoğrafları: gerçek görseller, host'tan bağımsız göreli yollar, mevcut küçük görsel kuralının yeniden kullanımı, `next/image`'ın reddi) ve
+**D-052** (arayüz cilası: `next/font` ile self-host font, iki sütunlu hero, akışla açılan yönetim paneli, çift "Yeni ürün" düğmesinin kaldırılması, `data-field` ayrımı).
+
+**Kısa özet:**
+- Demo artık gerçek fotoğraflarla açılıyor: kapak (1920×1080), logo (512×512), 26 ürün fotoğrafı (900×900) + 400 px küçük görselleri.
+- Demo satırları **göreli** yolla saklanıyor (`/demo-assets/…`), tıpkı gerçek müşterilerin `/media/…` yolları gibi → aynı satır her host'ta çalışır.
+- `next/image` **getirilmedi**: küçük görsel sorunu zaten çözülmüştü; optimizer + `sharp` bağımlılığı ve sabitlenmiş `<img src>` biçimi gerekçeleriyle reddedildi.
+- Fontlar `next/font` ile self-host (KVKK: ziyaretçi tarayıcısı Google'a istek atmıyor).
+- Yönetim paneli `<Suspense>` ile akışla açılıyor (iskelet → özet), başlık işletmenin adı.

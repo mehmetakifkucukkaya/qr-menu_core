@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { Suspense } from "react";
 import {
   Activity,
+  AlertCircle,
   ArrowUpDown,
   Building2,
   ChefHat,
@@ -164,6 +166,10 @@ function formatRelative(iso: string): string {
  *   - Recent audit events (last 10, newest first) as an icon feed
  *   - Quick links
  *
+ * The page streams: the shell (and the skeleton) is painted immediately and
+ * the numbers arrive with the summary. Before, the whole screen waited for
+ * the backend and the owner looked at a blank page for a second or two.
+ *
  * Auth check: the parent layout already verified /api/v1/me with a valid
  * session, so by the time we render here the user is signed in. We
  * also re-check the cookie here as a defence-in-depth redirect.
@@ -181,21 +187,44 @@ export default async function DashboardPage() {
     redirect("/login?next=" + DEFAULT_NEXT);
   }
 
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardContent cookieHeader={cookieHeader} />
+      </Suspense>
+    </div>
+  );
+}
+
+/**
+ * The part that needs the backend. It is a separate async component so the
+ * page can stream: React sends the skeleton first and swaps in this content
+ * when the summary resolves.
+ */
+async function DashboardContent({ cookieHeader }: { cookieHeader: string }) {
   // Fetch the admin summary. If the call fails (network glitch, transient
   // 5xx), surface a friendly error card instead of crashing the page.
   let summary;
-  let fetchError: string | null = null;
+  let summaryFailed = false;
   try {
-    summary = await fetchAdminSummary({ cookieHeader });
+    // `internal: true` — this is a server-side call, so it has to go to the
+    // backend over the docker network. Without it the request left for the
+    // browser-facing origin (localhost:8000 inside the container, the public
+    // domain in production) and the dashboard showed "fetch failed" to the
+    // owner on its own front page.
+    summary = await fetchAdminSummary({ internal: true, cookieHeader });
   } catch (err) {
-    fetchError = err instanceof Error ? err.message : "Bilinmeyen hata";
+    // The technical reason goes to the log, not to the owner's screen: a
+    // red band is enough, "(fetch failed)" only confuses.
+    console.error("admin summary could not be loaded:", err);
+    summaryFailed = true;
     summary = null;
   }
 
   const slug = summary?.organization?.slug;
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <>
       {/* Welcome */}
       <header className="relative overflow-hidden rounded-3xl bg-primary px-6 py-8 text-primary-foreground shadow-md sm:px-9 sm:py-10">
         <div
@@ -219,16 +248,16 @@ export default async function DashboardPage() {
           <p className="text-sm font-medium text-primary-foreground/80">
             Hoş geldin
           </p>
+          {/* The business name is the title: "Admin Paneli" on every screen
+              tells the owner nothing about whose café they are in. */}
           <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            Admin Paneli
+            {summary?.organization?.name ?? "Yönetim paneli"}
           </h1>
           <p className="mt-2 text-[0.9375rem] text-primary-foreground/85">
             {summary?.organization ? (
               <>
-                <span className="font-semibold text-primary-foreground">
-                  {summary.organization.name}
-                </span>{" "}
-                işletmesi için özet.
+                İşletmeniz için özet: menüdeki ürün sayısı, son hareketler ve
+                masaya çıkan siparişler.
               </>
             ) : (
               <>
@@ -262,12 +291,19 @@ export default async function DashboardPage() {
       </header>
 
       {/* Fetch error banner (non-blocking) */}
-      {fetchError ? (
+      {summaryFailed ? (
         <div
           role="alert"
-          className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
+          className="flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
         >
-          Özet yüklenirken bir hata oluştu. Sayfayı yenilemeyi deneyin. ({fetchError})
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="space-y-1">
+            <p className="font-semibold">Özet yüklenemedi</p>
+            <p>
+              Panoya özet verileri çekilemedi. Birkaç saniye sonra tekrar
+              deneyin; sorun sürerse ajansınızla iletişime geçin.
+            </p>
+          </div>
         </div>
       ) : null}
 
@@ -370,6 +406,43 @@ export default async function DashboardPage() {
           icon={<Palette className="h-5 w-5" aria-hidden />}
         />
       </section>
+    </>
+  );
+}
+
+/**
+ * The shape the dashboard has while the summary is on its way. It mirrors the
+ * real layout (banner, five cards, activity panel), so nothing jumps when the
+ * numbers arrive.
+ */
+function DashboardSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <span className="sr-only">Panel yükleniyor…</span>
+      <div className="h-52 rounded-3xl bg-primary/90 sm:h-56" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 sm:p-5">
+            <div className="h-10 w-10 rounded-xl skeleton" />
+            <div className="mt-4 h-8 w-12 rounded-lg skeleton" />
+            <div className="mt-3 h-4 w-20 rounded skeleton" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60 sm:p-6">
+        <div className="h-5 w-32 rounded skeleton" />
+        <div className="mt-4 space-y-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3.5">
+              <div className="h-9 w-9 shrink-0 rounded-full skeleton" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-2/3 rounded skeleton" />
+                <div className="h-3 w-1/3 rounded skeleton" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

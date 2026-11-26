@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Edit3, ImageOff, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronRight, Edit3, ImageOff, Loader2, Search, Trash2 } from "lucide-react";
 import clsx from "clsx";
 
 import { ConfirmDialog } from "@/app/(admin)/_components/ConfirmDialog";
@@ -177,13 +177,6 @@ export function ItemsListClient({
             </button>
           ))}
         </div>
-        <Link
-          href={`/admin/menus/${menuId}/categories/${categoryId}/items/new`}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-        >
-          <Plus className="h-4 w-4" />
-          Yeni ürün
-        </Link>
       </div>
 
       {filtered.length === 0 ? (

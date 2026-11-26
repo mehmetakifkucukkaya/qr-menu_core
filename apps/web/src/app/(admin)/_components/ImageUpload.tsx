@@ -39,6 +39,13 @@ interface ImageUploadProps {
   widthClassName?: string;
   /** CSRF token — required for the multipart POST. */
   csrfToken: string | null;
+  /**
+   * Name of the field ("logo", "cover", …). It is written to the root element
+   * as `data-field`, so a page with two upload fields (the business form has
+   * a logo AND a cover) can be addressed unambiguously — by a test, or by a
+   * script.
+   */
+  field?: string;
   /** Surface a user-visible error to the parent form as well. */
   onError?: (message: string) => void;
   /**
@@ -86,6 +93,7 @@ export function ImageUpload({
   aspectClassName = "aspect-square",
   widthClassName = "max-w-xs",
   csrfToken,
+  field,
   onError,
   processed = false,
   emptyTitle = "Fotoğraf ekle",
@@ -213,7 +221,7 @@ export function ImageUpload({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-field={field}>
       <div
         onDragEnter={onDragOver}
         onDragOver={onDragOver}

@@ -332,6 +332,7 @@ export function BusinessForm({ organization, csrfToken }: BusinessFormProps) {
               value={logoUrl}
               onUpload={(serverUrl) => setLogoUrl(serverUrl)}
               csrfToken={csrfToken}
+              field="logo"
               aspectClassName="aspect-square"
               widthClassName="max-w-[11rem]"
               alt={`${organization.name} logo`}
@@ -345,6 +346,7 @@ export function BusinessForm({ organization, csrfToken }: BusinessFormProps) {
               value={coverUrl}
               onUpload={(serverUrl) => setCoverUrl(serverUrl)}
               csrfToken={csrfToken}
+              field="cover"
               aspectClassName="aspect-video"
               processed
               alt={`${organization.name} kapak fotoğrafı`}
