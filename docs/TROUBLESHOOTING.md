@@ -395,7 +395,7 @@ df -h
 docker system df
 
 # 3. Backup'ları temizle (cron'luysanız, retention > 7 gün olanları sil)
-find /backups -mtime +7 -delete
+find /var/backups/qr-menu -type f -mtime +7 -delete
 
 # 4. Postgres WAL'leri (replication yoksa sıfırlanabilir)
 docker compose exec postgres psql -U qr_menu -c "

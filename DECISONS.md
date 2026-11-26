@@ -985,3 +985,49 @@ Ayrıca iki ayrı yapılandırma kusuru bulundu:
 - `docker-compose.yml` — frontend `build.args` (`NEXT_PUBLIC_*` × 4), `ports` → `${WEB_PORT:-3000}:3000`
 - `.env.example` — `WEB_PORT`, `NEXT_PUBLIC_BASE_URL` ve bunların ne işe yaradığını anlatan yorumlar eklendi
 - `.env` (gitignored, kullanıcı dosyası) — `NEXT_PUBLIC_API_BASE_URL` ölü Cloudflare tunnel adresinden `http://localhost:8000`'e çevrildi, `WEB_PORT=3100` ve `NEXT_PUBLIC_BASE_URL=http://localhost:3100` eklendi, `CORS_ALLOWED_ORIGINS`'a 3100 eklendi
+
+# D-049 — Yedekleme: Veritabanı ve Medya Birlikte, Doğrulanarak, Geri Yüklenebilir
+
+**Tarih:** 2026-11-25
+
+**Bağlam:** QR Menü artık bir ajans **hizmeti** olarak satılıyor; müşteri bir restorandır. "Yedekleme yok" cümlesi bu bağlamda "bir müşterinin menü verisi kaybolursa hizmet biter" demek. `docs/DEPLOYMENT.md` §5'ta yedekleme tarif ediliyordu ama tarif edilen şey **yoktu**: bölüm "this repo's `scripts/backup.sh` template, when added" diyordu, `scripts/` altında da öyle bir dosya yoktu. `BACKUP_DIR` yolu bile farklıydı (`/backups` ↔ `/var/backups/qr-menu`).
+
+**Karar 1: Yedek iki şeydir, bir şey değil.**
+Restoranın verisi iki yerde duruyor:
+
+| Veri | Nerede |
+|---|---|
+| menü, fiyatlar, siparişler, kullanıcılar | Postgres (`pgdata` volume) |
+| logo, kapak görseli, ürün fotoğrafları, QR görselleri | `backend-media` volume (`/app/media`) |
+
+Yalnız veritabanını yedeklemek, fotoğrafları olmayan bir menü bırakır: ürünler listede, görselleri yok. Bu yüzden `backup.sh` ikisini birden alıyor. Medya volume'ü **backend konteynerinin içinden** `tar` ile alınıyor (`tar -czf - -C /app/media .`) — volume adı compose proje önekini taşıdığı için host'tan isim tahmin etmek kırılgan bir yol.
+
+**Karar 2: Yazmadan önce doğrula.**
+- Veritabanı: `pg_restore --list` arşiv başlığını ve içindekiler listesini ayrıştırır — kırpılmış/bozuk bir dump'ta patlar, veritabanına dokunmaz.
+- Medya: `gzip -t`.
+
+Doğrulama geçmezse betik "başarılı" demez. Yedeğin var olduğunu bilmek yetmez, **geri yüklenebilir** olduğunu bilmek gerekir.
+
+**Karar 3: Başarısızlık hiçbir şeyi silmez.**
+Retention (`find -mtime +N -delete`) dump **başarılı olduktan sonra** çalışır. Yani bir kötü gece: dump alınamadı → betik çıkar → eski yedekler duruyor. Temizlik, "bu gece yedeğim var" gerçeğinden sonra gelir.
+
+**Karar 4: `restore.sh` iki yarıyı birlikte geri koyar ve onay ister.**
+`--yes` verilmezse "Restore anyway? Type 'yes'" diye sorar — geri yükleme canlı müşteri verisinin üzerine yazar. Onaydan sonra: `pg_restore --clean --if-exists` → medya `tar -x` → backend yeniden başlatılır.
+
+**Karar 5: Offsite kopya zorunlu uyarı.**
+`OFFSITE_TARGET` verilmemişse betik "⚠️ OFFSITE_TARGET is not set — this backup only exists on this disk" basar. Sunucunun diskiyle aynı diskteki yedek, yedek değildir; bunu susturmak yerine her çalıştırmada söylemek gerekir.
+
+**Doğrulama (yerel yığında, uçtan uca):**
+- `bash scripts/backup.sh` → `db-20261125-235404.dump` (191K) + `media-20261125-235404.tar.gz` (75K) + `manifest-*.json` (SHA-256).
+- **Gerçek restore tatbikatı**: `bash scripts/restore.sh --yes` → veritabanı ve medya geri kondu → `health: 200`, `/m/modern-cafe: 200`, veritabanında **5 kategori**, **medya dosyası 200** (logo geri geldi). Yani geri yükleme boş tablo değil, gerçek veri getiriyor.
+- `backend/tests/test_backup_scripts.py` — **yeni**, 9 test: betikler var mı, çalıştırılabilir mi, `bash -n` ile parse ediyor mu, medyayı da yedekliyor mu, doğrulama adımları var mı, retention başarısız dump'tan sonra çalışmıyor mu, restore onay istiyor mu, rehber betikleri adlandırıyor mu.
+
+**Doküman:** `docs/DEPLOYMENT.md` §5 baştan yazıldı (betik, cron kaydı, offsite, restore tatbikatı); `AGENCY_RUNBOOK.md` §10 kontrol listesi yeni betiğe göre; `TROUBLESHOOTING.md` §15'teki yanlış `/backups` yolu düzeltildi.
+
+**Alternatifler:**
+- **Yalnız veritabanı yedeklemek** — reddedildi. Fotoğraflar olmadan menü eksik; "müşteri verisi kayboldu" demek yanlış olur.
+- **Düz `pg_dump` (SQL) yerine `--format=custom`** — özel biçim seçildi: sıkıştırılmış, `pg_restore --list` ile doğrulanabiliyor ve `--clean --if-exists` ile canlı veritabanının üzerine yazılabiliyor.
+- **Cron'u doğrudan `pg_dump` ile kurmak** — reddedildi. 2018'den beri tekrarlayan cron komutu, elle kopyalanan bir cron satırıdır; doğrulama ve medya yedeği içermez.
+- **Yedeği şifrelemek** — düşünüldü, V1'e alınmadı (offsite kopya diskinde duruyor; şifreleme sonraki iterasyonun işi).
+
+---

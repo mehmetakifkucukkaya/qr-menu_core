@@ -1622,6 +1622,7 @@ Local'de birden fazla Postgres instance çakışmasın diye ana stack'te host po
 | D-046 | 2026-11-15 | BASIC Planda Mutfak/Sipariş Ekranları Açılıyordu (orders_enabled koruması beş admin ucuna kondu: mutfak panosu + ticket feed + sipariş listesi/detayı/durum geçişi — 403 billing.feature_disabled + audit + Türkçe modül etiketi + mutfakta 'planında kapalı' bildirimi) | aktif |
 | D-047 | 2026-11-15 | Ortak Yükseltme Bildirimi (402 limit + 403 feature_disabled tek banner'da: backend'de ortak zarf `billing/responses.py` — beş guard aynı zarfı ve `feature_label`'ı; guard'lar `except FeatureDisabled`; `UpgradeNotice` LimitBanner'ın yerini aldı; 402 eli de test edildi) | aktif |
 | D-048 | 2026-11-15 | Dev Frontend Crash-Loop (imaj sağlamdı, konteynerin writable layer'ından `.next/` silinmişti → `docker diff` ile teşhis; `NEXT_PUBLIC_*` build args eklendi — browser bundle build-time'da gömülüyor, `environment:` yetmiyor; host portu `WEB_PORT` ile ayarlanabilir oldu, 3000 başka projede doluydu) | aktif |
+| D-049 | 2026-11-25 | Yedekleme Betiği Yazıldı (yedek yoktu: `scripts/backup.sh` Postgres + **medya volume** + doğrulama + manifest + retention + offsite rsync; `scripts/restore.sh` iki yarıyı geri koyar; `docs/DEPLOYMENT.md` §5 yeniden yazıldı) | aktif |
 
 ---
 

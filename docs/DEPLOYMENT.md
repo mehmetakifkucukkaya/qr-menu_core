@@ -362,73 +362,113 @@ Until then, schedule deploys during low-traffic windows.
 
 ## 5. Backup Strategy
 
-### 5.1 Postgres — daily logical backup
+The service runs on customers' data. A restaurant's menu, prices, photos and
+order history live in **two** places — Postgres and the `backend-media` volume.
+Restoring only the database leaves a menu whose product photos are gone, so
+the backup script takes both, and the restore script puts both back.
 
-Create `/opt/agency-qr-menu/scripts/backup.sh` (this repo's
-`scripts/backup.sh` template, when added, will mirror the same shape):
+### 5.1 The backup script
+
+`scripts/backup.sh` is in this repository — copy the repo to the server and
+use it as-is. It:
+
+1. dumps Postgres (`pg_dump --format=custom`) → `db-<timestamp>.dump`;
+2. archives the media volume from inside the backend container
+   (`tar` over `/app/media`) → `media-<timestamp>.tar.gz`;
+3. **verifies both** before declaring success — the dump must parse
+   (`pg_restore --list`) and the archive must pass `gzip -t`;
+4. writes a `manifest-<timestamp>.json` with sizes and SHA-256 sums;
+5. prunes anything older than `RETENTION_DAYS` (default 14);
+6. copies everything offsite when `OFFSITE_TARGET` is set.
+
+A failed step never deletes an older backup — a broken night leaves the
+previous dumps intact.
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
 cd /opt/agency-qr-menu
+chmod +x scripts/backup.sh scripts/restore.sh
 
-BACKUP_DIR="/var/backups/qr-menu"
-RETENTION_DAYS=7
+# Take one now and see what it produces:
+bash scripts/backup.sh
 
-mkdir -p "$BACKUP_DIR"
+# What is on disk:
+bash scripts/backup.sh --list
 
-docker compose --env-file .env.production -f docker-compose.production.yml exec -T postgres \
-    pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --clean \
-    > "$BACKUP_DIR/db-$(date +%Y%m%d-%H%M%S).sql"
-
-# Retention — drop anything older than $RETENTION_DAYS days.
-find "$BACKUP_DIR" -name "db-*.sql" -mtime +$RETENTION_DAYS -delete
-
-echo "Backup complete: $BACKUP_DIR"
+# Re-check the last backup without taking a new one:
+bash scripts/backup.sh --verify-only
 ```
 
-Make it executable and schedule it via cron:
+Defaults (override with environment variables):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKUP_DIR` | `/var/backups/qr-menu` | where the dumps land |
+| `RETENTION_DAYS` | `14` | how long a dump is kept |
+| `ENV_FILE` | `.env.production` | the compose env file |
+| `COMPOSE_FILE` | `docker-compose.production.yml` | the compose file |
+| `OFFSITE_TARGET` | *(empty)* | rsync target for the offsite copy |
+
+### 5.2 Schedule it with cron
 
 ```bash
-chmod +x /opt/agency-qr-menu/scripts/backup.sh
-
-# Run daily at 03:17 Istanbul time (DB quiet hours).
-echo "17 3 * * * /opt/agency-qr-menu/scripts/backup.sh >> /var/log/qr-menu-backup.log 2>&1" \
-    | sudo crontab -
+# Daily at 03:17 Istanbul time (DB quiet hours). OFFSITE_TARGET is set here so
+# a copy leaves the server every night; without it the backup only exists on
+# the same disk as the service.
+sudo crontab -e
 ```
 
-### 5.2 Offsite copy — Hetzner Storage Box
+```cron
+OFFSITE_TARGET=uXXXXX@uXXXXX.your-storagebox.de:/backups/qr-menu/ \
+    17 3 * * * /opt/agency-qr-menu/scripts/backup.sh >> /var/log/qr-menu-backup.log 2>&1
+```
 
-If you have a Hetzner Storage Box (or any rsync-able remote):
+Check that it ran:
 
 ```bash
-# Add to backup.sh, after the local dump:
-rsync -az "$BACKUP_DIR/db-latest.sql" \
-    uXXXXX@uXXXXX.your-storagebox.de:/backups/qr-menu/
+sudo tail -20 /var/log/qr-menu-backup.log
+ls -lh /var/backups/qr-menu
 ```
 
-The free-tier Box plan is fine for V1 volumes (a single daily dump is
-~1 MB for a demo tenant).
+### 5.3 Offsite copy — Hetzner Storage Box
 
-### 5.3 Restore drill
+`backup.sh` does the offsite copy itself when `OFFSITE_TARGET` is set (it
+needs `rsync` on the server). The free-tier Box plan is fine for V1 volumes —
+a single daily dump is a few hundred KB plus the media archive.
+
+A backup on the same disk as the server is not a backup. If you cannot set
+`OFFSITE_TARGET`, at minimum watch for the warning the script prints:
+
+```
+⚠️  OFFSITE_TARGET is not set — this backup only exists on this disk.
+```
+
+### 5.4 Restore drill
+
+`scripts/restore.sh` restores both halves and restarts the backend. Without
+`--yes` it asks first — a restore overwrites live customer data.
 
 ```bash
-# Drop the running DB and re-import from a backup.
-docker compose --env-file .env.production -f docker-compose.production.yml exec -T postgres \
-    psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE $POSTGRES_DB;"
-docker compose --env-file .env.production -f docker-compose.production.yml exec -T postgres \
-    createdb -U "$POSTGRES_USER" "$POSTGRES_DB"
-docker compose --env-file .env.production -f docker-compose.production.yml exec -T postgres \
-    psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-    < /var/backups/qr-menu/db-20260926-031700.sql
+# Show what is available, then restore the newest of both:
+bash scripts/restore.sh --list
+bash scripts/restore.sh
 
-# Restart backend so it picks up the restored DB.
-docker compose --env-file .env.production -f docker-compose.production.yml restart backend
+# Restore one specific night:
+bash scripts/restore.sh --db /var/backups/qr-menu/db-20260926-031700.dump \
+                        --media /var/backups/qr-menu/media-20260926-031700.tar.gz --yes
 ```
 
-Schedule a restore drill **quarterly** — a backup you haven't tested
-isn't a backup.
+After a restore, check the service before telling anyone it is fixed:
+
+```bash
+curl -fsS https://<domain>/health
+# then open one customer's menu and confirm its photos are there
+```
+
+**Run the drill quarterly, on a copy, not on the live database.** A backup you
+haven't restored is not a backup. To rehearse without touching production,
+clone the install to another host (or a local stack) and restore there — the
+script takes `ENV_FILE`, `COMPOSE_FILE` and `BACKUP_DIR` from the environment.
+
 
 ---
 

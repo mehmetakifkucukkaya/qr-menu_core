@@ -117,11 +117,11 @@ Değişiklikten sonra: `docker compose --env-file .env.production -f docker-comp
 
 ## 10. Yedekleme kontrol listesi
 
-* [ ] Gece yedeği çalışıyor (`/var/log/qr-menu-backup.log` dün geceyi gösteriyor; `docs/DEPLOYMENT.md` §5.1).
-* [ ] Son yedek dosyasının tarihi dün gece ve boyutu sıfırdan büyük.
-* [ ] Yüklenen görseller (medya klasörü) de yedekleniyor.
-* [ ] Yedeğin bir kopyası sunucunun dışında (`docs/DEPLOYMENT.md` §5.2).
-* [ ] Üç ayda bir geri yükleme denemesi yapıldı (`docs/DEPLOYMENT.md` §5.3).
+* [ ] Gece yedeği çalışıyor (`/var/log/qr-menu-backup.log` dün geceyi gösteriyor; `docs/DEPLOYMENT.md` §5.1 — `scripts/backup.sh`).
+* [ ] Son yedek dosyasının tarihi dün gece ve boyutu sıfırdan büyük (`bash scripts/backup.sh --list`).
+* [ ] Yüklenen görseller (medya klasörü) de yedekleniyor (arşivin adı `media-*.tar.gz`).
+* [ ] Yedeğin bir kopyası sunucunun dışında (`OFFSITE_TARGET`; `docs/DEPLOYMENT.md` §5.3).
+* [ ] Üç ayda bir geri yükleme denemesi yapıldı (`bash scripts/restore.sh`; `docs/DEPLOYMENT.md` §5.4).
 * [ ] `expire_trials` günlüğü hatasız (§4).
 
 ## 11. Sık sorunlar
