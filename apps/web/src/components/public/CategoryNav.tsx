@@ -48,32 +48,41 @@ export function CategoryNav({ categories, activeSlug }: CategoryNavProps) {
       data-category-nav
       className="glass sticky top-[var(--header-h)] z-nav border-b border-border/70 lg:hidden"
     >
-      <div
-        ref={scrollerRef}
-        className="no-scrollbar mx-auto flex max-w-6xl snap-x items-center gap-2 overflow-x-auto px-4 py-2.5 sm:px-6"
-      >
-        {categories.map((cat) => {
-          const isActive = cat.slug === activeSlug;
-          return (
-            <a
-              key={cat.id}
-              data-chip={cat.slug}
-              href={`#category-${cat.slug}`}
-              aria-current={isActive ? "true" : undefined}
-              className={clsx(
-                "inline-flex h-10 shrink-0 snap-start items-center rounded-pill px-4 text-sm font-semibold",
-                "transition-[background-color,color,box-shadow] duration-200",
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-surface-low text-muted hover:bg-surface-high hover:text-text",
-              )}
-            >
-              {cat.name}
-            </a>
-          );
-        })}
-        {/* Trailing spacer so the last chip can scroll fully clear of the edge. */}
-        <span aria-hidden className="w-2 shrink-0" />
+      <div className="relative">
+        <div
+          ref={scrollerRef}
+          className="no-scrollbar mx-auto flex max-w-6xl snap-x items-center gap-2 overflow-x-auto px-4 py-2.5 sm:px-6"
+        >
+          {categories.map((cat) => {
+            const isActive = cat.slug === activeSlug;
+            return (
+              <a
+                key={cat.id}
+                data-chip={cat.slug}
+                href={`#category-${cat.slug}`}
+                aria-current={isActive ? "true" : undefined}
+                className={clsx(
+                  "inline-flex h-10 shrink-0 snap-start items-center rounded-pill px-4 text-sm font-semibold",
+                  "transition-[background-color,color,box-shadow] duration-200",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-surface-low text-muted hover:bg-surface-high hover:text-text",
+                )}
+              >
+                {cat.name}
+              </a>
+            );
+          })}
+          {/* Trailing spacer so the last chip can scroll fully clear of the edge. */}
+          <span aria-hidden className="w-2 shrink-0" />
+        </div>
+        {/* The row scrolls sideways; without a fade the next chip is cut in half
+            and the reader cannot tell there is more. The fade is a hint, not
+            a scroll blocker — the scroller still reaches the last chip. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background/95 to-transparent sm:w-16"
+        />
       </div>
     </nav>
   );

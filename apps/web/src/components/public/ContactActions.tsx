@@ -153,12 +153,14 @@ export function ContactActions({
     <ul
       className={clsx(
         "grid gap-2.5",
+        // Phones: the tiles sit in a row under the title. From `lg` the hero
+        // puts them in its own column, so they become a compact block there.
         actions.length >= 4
-          ? "grid-cols-4"
+          ? "grid-cols-4 lg:grid-cols-2"
           : actions.length === 3
-            ? "grid-cols-3"
+            ? "grid-cols-3 lg:grid-cols-3"
             : actions.length === 2
-              ? "grid-cols-2"
+              ? "grid-cols-2 lg:grid-cols-2"
               : "grid-cols-1",
         className,
       )}
@@ -174,7 +176,7 @@ export function ContactActions({
               "flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface text-[0.8125rem] font-semibold text-text",
               "shadow-card ring-1 ring-border/70 transition duration-200",
               "hover:shadow-md hover:ring-border-strong active:scale-[0.97] active:shadow-sm",
-              "sm:h-14 sm:flex-row sm:gap-2 sm:px-4",
+              "sm:h-14 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-4",
             )}
           >
             <span className="text-primary">{action.icon}</span>

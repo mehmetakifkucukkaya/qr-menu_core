@@ -52,19 +52,35 @@ export function mediaSrc(url: string | null | undefined): string | null {
  * 1920 px wide: a 30-dish category costs about 1 MB instead of 10.
  *
  * Only that exact shape qualifies (a 32-hex name under `/tenants/<slug>/image/`,
- * on any host, with or without a query). Legacy uploads and anything that is
- * already a thumbnail return `null` and the caller keeps the full image. The
- * result is a guess about a file the backend normally wrote, so a caller must
- * fall back to the full image when it fails to load (SmartImage does).
+ * on any host, with or without a query), plus the demo folder's own rule
+ * (`/demo-assets/menu/<file>` → `/demo-assets/menu/thumb/<file>`). Legacy
+ * uploads and anything that is already a thumbnail return `null` and the
+ * caller keeps the full image. The result is a guess about a file the backend
+ * normally wrote, so a caller must fall back to the full image when it fails
+ * to load (SmartImage does).
  */
 const PROCESSED_UPLOAD =
   /^([^?#]*\/tenants\/[^/?#]+\/image\/[0-9a-f]{32})(\.(?:jpe?g|png|webp))([?#].*)?$/i;
+
+/**
+ * The demo photographs live in the frontend's static folder and follow their
+ * own naming rule: the full picture is at `/demo-assets/menu/<file>` and its
+ * small companion at `/demo-assets/menu/thumb/<file>`.
+ *
+ * The demo skips the upload pipeline on purpose (it has to be reproducible
+ * from a fresh clone with no media server), so without this rule a dish card
+ * would download the full 900 px picture for a 104 px slot.
+ */
+const DEMO_ASSET = /^(\/demo-assets\/menu\/)(?!thumb\/)([^/?#]+\.(?:jpe?g|png|webp))([?#].*)?$/i;
 
 export function thumbnailSrc(url: string | null | undefined): string | null {
   const src = mediaSrc(url);
   if (!src) return null;
   const match = PROCESSED_UPLOAD.exec(src);
-  return match ? `${match[1]}.thumb${match[2]}${match[3] ?? ""}` : null;
+  if (match) return `${match[1]}.thumb${match[2]}${match[3] ?? ""}`;
+  const demo = DEMO_ASSET.exec(src);
+  if (demo) return `${demo[1]}thumb/${demo[2]}${demo[3] ?? ""}`;
+  return null;
 }
 
 /**

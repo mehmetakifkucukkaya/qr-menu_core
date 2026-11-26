@@ -31,8 +31,78 @@ from django.db import transaction
 # Categories: (slug, sort_order, tr_name, en_name, tr_desc, en_desc).
 # ---------------------------------------------------------------------------
 
-CATEGORIES: list[tuple[str, int, str, str, str, str]] = [
-    (
+# ---------------------------------------------------------------------------
+# Demo photography (2026-11-26)
+# ---------------------------------------------------------------------------
+# The demo used to show a 633-byte red test upload as the business logo and
+# no product photos at all. In a sales demo that is the first thing a
+# prospect sees, and it looked broken.
+#
+# The photographs live in the frontend's static folder
+# (``apps/web/public/demo-assets/menu/``) and the menu rows point at them by
+# URL. A real customer's photos travel through the upload pipeline
+# (``POST /admin/media/upload/``) and get tenant-scoped thumbnails; the demo
+# skips that on purpose - it has to be reproducible from a fresh clone with
+# no media server. The small companions in ``menu/thumb/`` play the same role
+# here: a dish card (104 px) loads the 400 px file, the detail sheet the full
+# one. See ``thumbnailSrc()`` in apps/web/src/lib/media-url.ts.
+DEMO_ASSET_DIR = "/demo-assets/menu"
+
+#: The venue's own pictures (cover photo, logo). They live outside the dish
+#: folder on purpose: everything under ``DEMO_ASSET_DIR`` has a small
+#: companion in ``menu/thumb/``, and a cover photo (1920 px wide) has no use
+#: for one.
+DEMO_BRAND_DIR = "/demo-assets/brand"
+
+#: Item name (TR) -> file in ``apps/web/public/demo-assets/menu/``.
+DEMO_PHOTOS: dict[str, str] = {
+    "Türk Kahvesi": "turk-kahvesi.webp",
+    "Espresso": "espresso.webp",
+    "Latte": "latte.webp",
+    "Cappuccino": "cappuccino.webp",
+    "Americano": "americano.webp",
+    "Iced Latte": "iced-latte.webp",
+    "Cold Brew": "cold-brew.webp",
+    "Frappé": "frappe.webp",
+    "Limonata": "limonata.webp",
+    "Berry Smoothie": "berry-smoothie.webp",
+    "Tiramisu": "tiramisu.webp",
+    "Cheesecake": "cheesecake.webp",
+    "Brownie": "brownie.webp",
+    "San Sebastian Cheesecake": "san-sebastian.webp",
+    "Macaron (4'lü)": "macaron.webp",
+    "Serpme Kahvaltı (2 Kişilik)": "serpme-kahvalti.webp",
+    "Menemen": "menemen.webp",
+    "Avokado Tost": "avokado-tost.webp",
+    "Pankek": "pankek.webp",
+    "Granola Bowl": "granola-bowl.webp",
+    "Club Sandwich": "club-sandwich.webp",
+    "Tuna Sandwich": "tuna-sandwich.webp",
+    "Veggie Sandwich": "veggie-sandwich.webp",
+    "Chicken Panini": "chicken-panini.webp",
+    "BLT": "blt.webp",
+}
+
+
+def _demo_asset_url(filename: str) -> str:
+    """URL of a demo dish photo, relative to the site's own origin.
+
+    A relative path (not an absolute URL with the host baked in) is what the
+    real upload pipeline stores too (``/media/…``): the browser resolves it
+    against the page it is on, so the same database row keeps working when
+    the demo is shown on a preview host, a tunnel or the production domain.
+    ``absoluteMediaUrl()`` turns it into an absolute URL for Open Graph and
+    JSON-LD, where one is required.
+    """
+    return f"{DEMO_ASSET_DIR}/{filename}"
+
+
+def _demo_brand_url(filename: str) -> str:
+    """URL of the demo cover photo or logo — same rule, other folder."""
+    return f"{DEMO_BRAND_DIR}/{filename}"
+
+
+CATEGORIES: list[tuple[str, int, str, str, str, str]] = [    (
         "kahveler",
         1,
         "Kahveler",
@@ -380,6 +450,9 @@ class Command(BaseCommand):
             )
             organization.instagram_url = "https://instagram.com/modern.cafe.tr"
             organization.is_active = True
+            # The demo's face: a real logo and a real cover photograph.
+            organization.logo = _demo_brand_url("logo.webp")
+            organization.cover_image = _demo_brand_url("cover-cafe.webp")
             organization.save()
 
             Membership.objects.get_or_create(
@@ -505,6 +578,12 @@ class Command(BaseCommand):
                     item.save()
                 else:
                     created_items += 1
+
+                # Every dish gets its photograph (demo assets, see DEMO_PHOTOS).
+                photo = DEMO_PHOTOS.get(tr_name)
+                if photo and item.image != _demo_asset_url(photo):
+                    item.image = _demo_asset_url(photo)
+                    item.save(update_fields=["image"])
 
                 # Per-locale translations.
                 MenuItemTranslation.objects.update_or_create(

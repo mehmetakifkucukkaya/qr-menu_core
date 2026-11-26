@@ -1,196 +1,105 @@
 # DEMO_IMAGES — Modern Cafe Demo Görseller Envanteri
 
-**Tarih:** 2026-09-26
-**Karar:** D-006 — Logo + kapak AI ile, kategori/ürün için stock placeholder stratejisi
-**Sprint:** Sprint 6'da (seed komutunda) referans alınacak; envanteri şimdiden hazır
+**Tarih:** 2026-11-26 (güncellendi)
+**Karar:** D-051 (güncel) — hepsi üretilmiş görsel, statik klasörde, host'tan bağımsız yol
+**Önceki sürüm:** D-006 (2026-09-26) — "logo + kapak AI, ürün görselleri Unsplash URL" **planı**.
+Bu plan uygulanmadı: Unsplash yerine **tüm ürün fotoğrafları da üretildi** ve statik klasöre kondu.
+Gerekçe: dış bağlantı demo sırasında kopabilir, lisans/hotlink kuralları satış demosuna götürülecek
+risktir ve taze bir klondan yeniden üretilebilirlik bozulur.
 
-## Genel Strateji
+## Nerede duruyor
 
-| Öğe | Strateji | Görsel sayısı |
-|---|---|---|
-| Logo | AI (image generation) | 1 |
-| Kapak | AI (image generation) | 1 |
-| Kategori görselleri | Hibrit: Unsplash photo URL + gradient/emoji fallback | 5 |
-| Ürün görselleri | Hibrit: Unsplash photo URL + gradient/emoji fallback | 25 |
-| **Toplam** |  | **32** |
-
-**Fallback zinciri (frontend'de):**
 ```
-1. apps/web/public/demo-assets/{slug}.webp   (local optimized)
-2. https://images.unsplash.com/photo-{id}...  (stock CDN)
-3. /api/v1/placeholder?label=...&color=...   (server-generated SVG placeholder)
-```
-
-Bu zincir sayesinde görsel yüklenemezse bile demo bozulmaz.
-
-## Modern Cafe Marka Kimliği
-
-- **İsim:** Modern Cafe
-- **Slug:** `modern-cafe`
-- **Konsept:** Modern kahveci, minimalist, sıcak atmosfer, İstanbul
-- **Renk paleti:**
-  - Primary: `#8B5A3C` (sıcak kahve)
-  - Secondary: `#D4A574` (krem kahve)
-  - Accent: `#E07856` (terracotta)
-  - Background: `#F5EFE6` (krem)
-  - Text: `#2C1810` (koyu kahve)
-- **Font önerisi:** Playfair Display (heading) + Inter (body)
-
-## 1. Logo — AI Image Generation
-
-**Amaç:** Modern, minimalist, "M" harfi veya kahve fincanı motifi, sıcak tonlu.
-
-**AI prompt önerisi (image generation tool'a verilecek):**
-```
-Minimalist modern coffee shop logo, single letter "M" intertwined with a stylized coffee cup steam swirl,
-warm earth tones (cream + coffee brown + terracotta accent),
-flat design, vector-friendly, white background, no text other than letter,
-suitable for app icon and favicon
+apps/web/public/demo-assets/
+├── brand/
+│   ├── cover-cafe.webp      1920×1080  işletme kapak fotoğrafı
+│   └── logo.webp             512×512   işletme logosu (düz mark)
+├── menu/                    900×900    ürün fotoğrafları (26 adet)
+│   └── thumb/               400×400    küçük görseller (kart için)
+├── favicon.ico
+├── modern-cafe-logo.webp             uygulama logoları (admin, e-posta)
+└── og-image.jpg                       link önizleme görseli
 ```
 
-**Varyasyonlar (2-3 üret, en iyisini seç):**
-- Varyant A: "M" + steam swirl
-- Varyant B: Kadeh + buhar
-- Varyant C: Minimalist fincan + çekirdek
+`menu/` klasöründe **her dosyanın** `thumb/` altında 400 px'lik bir karşılığı vardır. Bu, gerçek
+müşterilerin upload pipeline'ının yazdığı `.thumb` kopyasının **demo karşılığıdır**: ürün kartı
+(104 px) küçüğü, ürün detay sayfası büyüğü yükler. Kural `apps/web/src/lib/media-url.ts` içindeki
+`thumbnailSrc()` ile eşleşir; küçük görsel bulunamazsa kart tam dosyaya düşer.
 
-**Çıktı:**
-- Dosya: `apps/web/public/demo-assets/modern-cafe-logo.webp`
-- Boyut: 512x512 (vector source ayrıca SVG olarak)
-- Format: WebP (optimize) + PNG fallback
+## Veritabanına nasıl yazılır
 
-## 2. Kapak Görseli — AI Image Generation
+`backend/apps/core/management/commands/seed_demo.py` içindeki `DEMO_PHOTOS` sözlüğü ürün adını
+dosya adına bağlar. Yazılan değer **göreli yoldur** (`/demo-assets/menu/latte.webp`), host'suz:
+tarayıcı bunu açtığı sayfaya göre çözer, aynı veritabanı satırı her host'ta çalışır. Kapak ve logo
+`/demo-assets/brand/` altındadır.
 
-**Amaç:** Kafe iç mekanı veya kahve close-up, sıcak atmosfer, marka hissi.
+**Mutlak URL yazmayın.** Satırda `http://localhost:3100/...` gibi bir adres varsa demo, başka bir
+host'ta (önizleme alan adı, tünel, production) 404 veren fotoğraflara dönüşür. `PUBLIC_BASE_URL`
+bu yüzden demo seed'inde **kullanılmaz**; yalnızca QR kodlarının basıldığı production ayarında
+anlamlıdır.
 
-**AI prompt önerisi:**
-```
-Modern specialty coffee shop interior, warm natural lighting, wooden counter with brass details,
-exposed brick wall, soft focus latte art on cup in foreground,
-photographed in morning golden hour, shallow depth of field,
-editorial food photography style, neutral warm tones,
-no text, no logos, no people in close-up
-```
+## Ürün → dosya eşlemesi
 
-**Çıktı:**
-- Dosya: `apps/web/public/demo-assets/modern-cafe-cover.webp`
-- Boyut: 1200x600 (cover banner oranı)
-- Format: WebP
+| Ürün (TR) | Dosya |
+|---|---|
+| Türk Kahvesi | `turk-kahvesi.webp` |
+| Espresso | `espresso.webp` |
+| Latte | `latte.webp` |
+| Cappuccino | `cappuccino.webp` |
+| Americano | `americano.webp` |
+| Iced Latte | `iced-latte.webp` |
+| Cold Brew | `cold-brew.webp` |
+| Frappé | `frappe.webp` |
+| Limonata | `limonata.webp` |
+| Berry Smoothie | `berry-smoothie.webp` |
+| Tiramisu | `tiramisu.webp` |
+| Cheesecake | `cheesecake.webp` |
+| Brownie | `brownie.webp` |
+| San Sebastian Cheesecake | `san-sebastian.webp` |
+| Macaron (4'lü) | `macaron.webp` |
+| Serpme Kahvaltı (2 Kişilik) | `serpme-kahvalti.webp` |
+| Menemen | `menemen.webp` |
+| Avokado Tost | `avokado-tost.webp` |
+| Pankek | `pankek.webp` |
+| Granola Bowl | `granola-bowl.webp` |
+| Club Sandwich | `club-sandwich.webp` |
+| Tuna Sandwich | `tuna-sandwich.webp` |
+| Veggie Sandwich | `veggie-sandwich.webp` |
+| Chicken Panini | `chicken-panini.webp` |
+| BLT | `blt.webp` |
+| (Croissant — vitrin) | `croissant.webp` |
 
-## 3. Kategori Görselleri (5)
+## Görseli yeniden üretmek / yeniden boyutlandırmak
 
-**Strateji:** Unsplash'ta bilinen coffee shop / food photo ID'leri + gradient fallback.
+Görseller WEBP'tir. Küçük görseller `cwebp` ile üretildi:
 
-| # | Kategori | Slug | Unsplash konusu | Gradient fallback |
-|---|---|---|---|---|
-| 1 | Kahveler | `coffees` | espresso/latte/cappuccino | `#8B5A3C` → `#D4A574` |
-| 2 | Soğuk İçecekler | `cold-drinks` | iced coffee/cold brew/smoothie | `#5B8DB8` → `#A3C9E2` |
-| 3 | Tatlılar | `desserts` | tiramisu/cheesecake/brownie | `#A0522D` → `#E8C8A8` |
-| 4 | Kahvaltı | `breakfast` | breakfast spread/eggs/pancakes | `#E8A04F` → `#F4D29C` |
-| 5 | Sandviçler | `sandwiches` | sandwich/panini/club | `#7C9473` → `#C4D4B8` |
-
-**Çıktı:** `apps/web/public/demo-assets/category-{slug}.webp` (800x600)
-
-## 4. Ürün Görselleri (25)
-
-**Strateji:** Her ürün için Unsplash'ta bilinen food photo URL + emoji/initial fallback.
-
-### Kahveler (5)
-
-| # | Ürün | Slug | Emoji | Unsplash konusu |
-|---|---|---|---|---|
-| 1 | Türk Kahvesi | `turk-kahvesi` | ☕ | cezve/turkish coffee |
-| 2 | Espresso | `espresso` | ☕ | espresso shot |
-| 3 | Latte | `latte` | ☕ | latte art |
-| 4 | Cappuccino | `cappuccino` | ☕ | cappuccino foam |
-| 5 | Americano | `americano` | ☕ | black coffee cup |
-
-### Soğuk İçecekler (5)
-
-| # | Ürün | Slug | Emoji | Unsplash konusu |
-|---|---|---|---|---|
-| 6 | Iced Latte | `iced-latte` | 🧊 | iced coffee glass |
-| 7 | Cold Brew | `cold-brew` | 🧊 | cold brew bottle |
-| 8 | Frappé | `frappe` | 🧊 | frappe blended |
-| 9 | Lemonade | `lemonade` | 🍋 | lemonade glass |
-| 10 | Berry Smoothie | `berry-smoothie` | 🍓 | berry smoothie bowl |
-
-### Tatlılar (5)
-
-| # | Ürün | Slug | Emoji | Unsplash konusu |
-|---|---|---|---|---|
-| 11 | Tiramisu | `tiramisu` | 🍰 | tiramisu slice |
-| 12 | Cheesecake | `cheesecake` | 🍰 | classic cheesecake |
-| 13 | Brownie | `brownie` | 🍫 | chocolate brownie |
-| 14 | San Sebastian Cheesecake | `san-sebastian` | 🍰 | burnt cheesecake |
-| 15 | Macaron (4'lü) | `macaron` | 🧁 | macarons colorful |
-
-### Kahvaltı (5)
-
-| # | Ürün | Slug | Emoji | Unsplash konusu |
-|---|---|---|---|---|
-| 16 | Serpme Kahvaltı | `serpme-kahvalti` | 🍳 | turkish breakfast spread |
-| 17 | Menemen | `menemen` | 🍳 | menemen turkish eggs |
-| 18 | Avokado Tost | `avokado-tost` | 🥑 | avocado toast |
-| 19 | Pankek | `pankek` | 🥞 | pancakes stack |
-| 20 | Granola Bowl | `granola-bowl` | 🥣 | granola yogurt bowl |
-
-### Sandviçler (5)
-
-| # | Ürün | Slug | Emoji | Unsplash konusu |
-|---|---|---|---|---|
-| 21 | Club Sandwich | `club-sandwich` | 🥪 | club sandwich |
-| 22 | Tuna Sandwich | `tuna-sandwich` | 🥪 | tuna sandwich |
-| 23 | Veggie Sandwich | `veggie-sandwich` | 🥪 | vegetable sandwich |
-| 24 | Chicken Panini | `chicken-panini` | 🥪 | panini pressed |
-| 25 | BLT | `blt` | 🥪 | BLT sandwich |
-
-**Çıktı formatı:** `apps/web/public/demo-assets/product-{slug}.webp` (600x600)
-
-## 5. AI Image Generation Tool
-
-Logo ve kapak için kullanılacak tool: **mcode-tools multimodal generation** (Mavis runtime üzerinden).
-
-**Komut şablonu:**
 ```bash
-mcode-tools connector call <image-gen-tool> \
-  --args '{"prompt": "<AI prompt yukarıdan>", "size": "<W>x<H>", "count": 3}'
+cd apps/web/public/demo-assets/menu
+cwebp -quiet -resize 400 0 -q 80 latte.webp -o thumb/latte.webp
 ```
 
-**Tool keşfi:** `mcode-tools connector tools --keyword image` ile mevcut image generation tool'ları listelenir.
+Sıralama/ton tutarlılığı için üretim istemi (image generation): sıcak, doğal ışık, koyu yeşil ve
+krem palet (Velouté), 1:1 kadraj, üstten hafif açı, tek obje, boş arka plan.
 
-**Çıktı işleme:**
-1. Üretilen görseli indir
-2. Pillow veya sharp ile 512x512 / 1200x600 resize
-3. WebP formatına çevir (quality 80)
-4. `apps/web/public/demo-assets/` altına kaydet
-5. Frontend'de fallback zinciri ile kullan
+## Marka kimliği
 
-## 6. Fallback Stratejisi (Görsel Yüklenemezse)
+- **İsim:** Modern Cafe · **Slug:** `modern-cafe`
+- **Konsept:** Modern kahveci, minimalist, sıcak atmosfer, İstanbul
+- **Renk paleti (uygulama token'ları, `apps/web/src/styles/tokens.css`):**
+  - Primary `#1F3D2B` (koyu zeytin) · Secondary `#D4A574` (krem kahve) · Accent `#E07856` (terracotta)
+  - Background `#FAF8F5` (linen) · Text koyu
+- **Font:** Playfair Display (başlık) + Plus Jakarta Sans (metin) — `next/font` ile self-host
 
-`/api/v1/placeholder` endpoint'i (Sprint 3 veya Sprint 6'da):
-- Query params: `?label={name}&color={hex}`
-- SVG placeholder üret (gradient + label + emoji)
-- Cache: 1 yıl
-- Demo her koşulda çalışır
+## Bu envanterin yerini alan eski "fallback zinciri"
 
-## 7. Doğrulama Checklist (Sprint 6 sonunda)
+Eski doküman şu zinciri tarif ediyordu:
 
-- [ ] Logo AI ile üretildi, optimize edildi, modern-cafe-logo.webp mevcut
-- [ ] Kapak AI ile üretildi, optimize edildi, modern-cafe-cover.webp mevcut
-- [ ] 5 kategori görseli (Unsplash + local cache) mevcut
-- [ ] 25 ürün görseli (Unsplash + local cache) mevcut
-- [ ] Frontend'de fallback zinciri çalışıyor (konsol'da 404 kontrolü)
-- [ ] seed_demo komutu görselleri düzgün yüklüyor
-- [ ] Demo telefonda tüm görseller 2 sn içinde render oluyor
-- [ ] Lighthouse accessibility score > 90 (alt text'ler dolu)
+```
+1. apps/web/public/demo-assets/{slug}.webp
+2. https://images.unsplash.com/photo-{id}...
+3. /api/v1/placeholder?label=...&color=...
+```
 
-## 8. Bilinen TODO'lar
-
-- AI image generation tool'un host-managed auth durumu kontrol edilecek
-- Unsplash photo ID'leri netleşecek (şu an konu bazlı; Sprint 5'te seçilecek)
-- Brand guidelines (logo usage, color usage) hazırlanacak (Sprint 6)
-- Türkçe/İngilizce alt text stratejisi (translation ile senkron)
-
----
-
-**Not:** Bu envanter Sprint 1 paralelinde hazırlandı. Worker `bg_bf3c5343-60b7-4006-a1b7-35391c3c2a22` Sprint 1'i uygularken AI image generation tool'u ve Unsplash photo ID'leri için ayrı bir envanter çıkarılacak (Sprint 5 veya Sprint 6 öncesi).
+1. ve 2. adım **kaldırıldı**. Demo satırları artık doğrudan statik dosyayı gösterir; dosya yoksa
+`SmartImage` sessizce ikame kutu çizer (kırmızı kutu değil). Yeni bir ürün eklerken görsel vermek
+isteğe bağlıdır — fotoğrafsız ürün de temiz bir tipografik satır olarak çalışır.

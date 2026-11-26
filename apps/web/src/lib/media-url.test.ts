@@ -134,3 +134,22 @@ test("anything that is not a processed upload has no thumbnail", () => {
     assert.equal(thumbnailSrc(url), null, String(url));
   }
 });
+
+test("a demo photograph has a companion in the thumb folder", () => {
+  assert.equal(
+    thumbnailSrc("/demo-assets/menu/latte.webp"),
+    "/demo-assets/menu/thumb/latte.webp",
+  );
+  assert.equal(
+    thumbnailSrc("/demo-assets/menu/turk-kahvesi.webp?v=2"),
+    "/demo-assets/menu/thumb/turk-kahvesi.webp?v=2",
+  );
+});
+
+test("a demo companion is not asked for a companion of its own", () => {
+  assert.equal(thumbnailSrc("/demo-assets/menu/thumb/latte.webp"), null);
+  // The cover photo and the logo live in another folder: they have no small
+  // version, and the hero shows them at full size anyway.
+  assert.equal(thumbnailSrc("/demo-assets/brand/cover-cafe.webp"), null);
+  assert.equal(thumbnailSrc("/demo-assets/brand/logo.webp"), null);
+});

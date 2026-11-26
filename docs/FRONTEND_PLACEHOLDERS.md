@@ -220,18 +220,24 @@ Görsel optimize edilip lokalde tutulmak istenirse:
 
 ```
 apps/web/public/demo-assets/
-├── modern-cafe-logo.webp         (512x512, AI generated)
-├── modern-cafe-cover.webp        (1200x600, AI generated)
-├── category-kahveler.webp        (800x600)
-├── category-soguk-icecekler.webp
-├── category-tatlilar.webp
-├── category-kahvalti.webp
-├── category-sandvicler.webp
-├── product-turk-kahvesi.webp     (600x600)
-├── product-espresso.webp
-├── ...
-└── product-blt.webp
+├── brand/
+│   ├── cover-cafe.webp          (1920x1080, AI generated — işletme kapağı)
+│   └── logo.webp                (512x512, AI generated — işletme logosu)
+├── menu/                        (900x900, AI generated — ürün fotoğrafları)
+│   ├── turk-kahvesi.webp
+│   ├── espresso.webp
+│   ├── ...
+│   ├── blt.webp
+│   └── thumb/                   (400x400 — kartın yüklediği küçük görseller)
+│       ├── turk-kahvesi.webp
+│       └── ...
+├── modern-cafe-logo.webp        (512x512, uygulama logosu)
+└── og-image.jpg                 (link önizleme görseli)
 ```
+
+Dosya adları `seed_demo` içindeki `DEMO_PHOTOS` sözlüğünde ürün adına bağlıdır; satırlara
+**göreli** yol (`/demo-assets/menu/…`) yazılır. Ayrıntı ve güncelleme talimatı:
+`docs/DEMO_IMAGES.md`.
 
 Next.js `<Image>` component `public/` altındaki dosyaları otomatik serve eder.
 

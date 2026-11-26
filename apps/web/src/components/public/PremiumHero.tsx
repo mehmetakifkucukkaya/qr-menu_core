@@ -69,6 +69,7 @@ export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps
             src={mediaSrc(business.cover_image) ?? undefined}
             alt=""
             aria-hidden
+            data-hero-cover=""
             className="absolute inset-0 h-full w-full object-cover"
             loading="eager"
             fetchPriority="high"
@@ -88,7 +89,7 @@ export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps
       </div>
 
       {/* ── Identity ──────────────────────────────────────────── */}
-      <div className="mx-auto max-w-6xl px-4 pb-7 sm:px-6 sm:pb-10">
+      <div className="mx-auto max-w-6xl px-4 pb-5 sm:px-6 sm:pb-7">
         <BusinessMark
           name={business.name}
           logo={business.logo}
@@ -97,44 +98,52 @@ export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps
           initialClassName="text-4xl sm:text-5xl"
         />
 
-        <div className="mt-4 sm:mt-5">
-          {menuName ? (
-            <Badge
-              tone="primary"
-              icon={<UtensilsCrossed className="h-3 w-3" aria-hidden />}
-              className="mb-3"
+        {/* On a phone this is one column. From `lg` the identity and the
+            contact tiles sit side by side: the full-width cover above is
+            followed by a row of text and a column of actions, instead of a
+            narrow column of text with a large empty right half. */}
+        <div className="mt-4 sm:mt-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 xl:gap-12">
+          <div className="lg:col-span-7">
+            {menuName ? (
+              <Badge
+                tone="primary"
+                icon={<UtensilsCrossed className="h-3 w-3" aria-hidden />}
+                className="mb-3"
+              >
+                {menuName}
+              </Badge>
+            ) : null}
+            <h1
+              id="business-name"
+              className="font-heading text-[2rem] font-semibold leading-[1.1] tracking-tight text-text sm:text-5xl"
             >
-              {menuName}
-            </Badge>
-          ) : null}
-          <h1
-            id="business-name"
-            className="font-heading text-[2rem] font-semibold leading-[1.1] tracking-tight text-text sm:text-5xl"
-          >
-            {business.name}
-          </h1>
-          {description ? (
-            <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-muted">
-              {description}
-            </p>
-          ) : null}
-          {address ? (
-            <p className="mt-3 flex max-w-2xl items-start gap-2 text-sm text-muted">
-              <MapPin
-                className="mt-0.5 h-4 w-4 shrink-0 text-outline"
-                aria-hidden
-              />
-              <span>{address}</span>
-            </p>
-          ) : null}
-        </div>
+              {business.name}
+            </h1>
+            {description ? (
+              <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-muted">
+                {description}
+              </p>
+            ) : null}
+            {address ? (
+              <p className="mt-3 flex max-w-2xl items-start gap-2 text-sm text-muted">
+                <MapPin
+                  className="mt-0.5 h-4 w-4 shrink-0 text-outline"
+                  aria-hidden
+                />
+                <span>{address}</span>
+              </p>
+            ) : null}
+          </div>
 
-        <ContactActions
-          variant="tiles"
-          business={business}
-          cta={cta}
-          className="mt-6 sm:max-w-xl"
-        />
+          <div className="lg:col-span-5">
+            <ContactActions
+              variant="tiles"
+              business={business}
+              cta={cta}
+              className="mt-6 sm:max-w-xl lg:mt-1 lg:max-w-none"
+            />
+          </div>
+        </div>
       </div>
     </section>
   );

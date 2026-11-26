@@ -21,8 +21,9 @@ import {
  * These flows walk the whole path a photo takes: picked in the admin form ->
  * checked in the browser -> uploaded and resized by the backend -> saved with
  * the product -> served on the public menu. They run in order against the
- * harness's fresh `seed_demo` data (menu 1, category 1 "Kahveler"), which has
- * no photos, so every card starts out text-only.
+ * harness's fresh `seed_demo` data (menu 1, category 1 "Kahveler"), whose
+ * dishes now carry the demo photographs (D-051) — so every card here starts
+ * out WITH a picture, and the flows below add and remove their own.
  *
  * The step that matters most is the last one: an uploaded picture must really
  * load on the public page. Outside production nothing but the web app answers
@@ -267,9 +268,20 @@ test.describe.serial("optional photos", () => {
     await loginAsAdmin(page);
     await page.goto("/admin/business");
 
+    // The demo tenant ships with a cover photograph and a logo (D-051), so
+    // the flow starts from a known state: the cover that is already there is
+    // removed first. The upload field is addressed by `data-field` — the form
+    // has TWO upload fields (logo and cover) and both say "Fotoğrafı kaldır".
+    const coverField = page.locator('[data-field="cover"]');
+    if (await coverField.getByRole("button", { name: "Fotoğrafı kaldır" }).count()) {
+      await coverField.getByRole("button", { name: "Fotoğrafı kaldır" }).click();
+      await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+      await expect(page.getByText("Değişiklikler kaydedildi.")).toBeVisible();
+    }
+
     // The cover goes through the same resizing pipeline as dish photos: it is
     // the first picture every visitor downloads.
-    await page.getByLabel(/Kapak fotoğrafı ekle/).setInputFiles({
+    await coverField.getByLabel(/Kapak fotoğrafı ekle/).setInputFiles({
       name: "kapak.png",
       mimeType: "image/png",
       buffer: makePng(2400, 1000),
@@ -279,9 +291,10 @@ test.describe.serial("optional photos", () => {
     await expect(page.getByText("Değişiklikler kaydedildi.")).toBeVisible();
 
     await page.goto("/m/modern-cafe");
-    // Scoped to the hero: other products (flow 5b) may carry photos of their own.
+    // Scoped to the hero: other products (flow 5b) may carry photos of their
+    // own, and the hero also shows the logo.
     const hero = page.locator('section[aria-labelledby="business-name"]');
-    const cover = hero.locator("img").first();
+    const cover = hero.locator("[data-hero-cover]");
     await expect(cover).toHaveAttribute("src", /^\/media\/tenants\/.+\.png$/);
     const width = await loadedImageWidth(cover);
     expect(width, "the 2400 px cover should have been resized").toBeLessThanOrEqual(1920);
@@ -291,13 +304,14 @@ test.describe.serial("optional photos", () => {
       /^http:\/\/localhost:\d+\/media\/tenants\/.+\.png$/,
     );
 
-    // Put the seed data back: no cover.
+    // The cover is optional: removing it brings the hero back to the brand
+    // artwork (the harness's own database is thrown away after the run).
     await page.goto("/admin/business");
-    await page.getByRole("button", { name: "Fotoğrafı kaldır" }).click();
+    await coverField.getByRole("button", { name: "Fotoğrafı kaldır" }).click();
     await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
     await expect(page.getByText("Değişiklikler kaydedildi.")).toBeVisible();
     await page.goto("/m/modern-cafe");
-    await expect(hero.locator("img")).toHaveCount(0);
+    await expect(hero.locator("[data-hero-cover]")).toHaveCount(0);
     await expect(page.locator('meta[property="og:image"]')).not.toHaveAttribute(
       "content",
       /\/media\/tenants\//,

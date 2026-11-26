@@ -248,7 +248,7 @@ function MenuContent({
     <>
       <CategoryNav categories={categories} activeSlug={activeSlug} />
 
-      <div className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 lg:pb-16 lg:pt-8">
+      <div className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:pb-16 lg:pt-7">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
           {/* ── LEFT RAIL: desktop-only category list ── */}
           <aside className="hidden lg:sticky lg:top-[calc(var(--header-h)+1.25rem)] lg:col-span-3 lg:block">

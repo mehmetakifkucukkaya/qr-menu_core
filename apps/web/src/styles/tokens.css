@@ -70,8 +70,13 @@
   --color-shadow-color: 42 68 54;         /* forest-tinted shadow seed */
 
   /* --- typography ------------------------------------------------------- */
-  --font-heading: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  /* The web fonts themselves are injected by next/font (see app/layout.tsx):
+     it writes --font-heading / --font-body onto <html> with the real family
+     names. These are only the fallbacks for a browser that has not loaded
+     them yet - naming the families here as well would fight the loader for
+     the same custom property. */
+  --font-heading: Georgia, "Times New Roman", serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
 
   /* --- geometry --------------------------------------------------------- */
   --radius-xs: 0.375rem;                  /*  6px — checkboxes, tiny tags */

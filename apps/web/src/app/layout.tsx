@@ -1,12 +1,36 @@
-/* eslint-disable @next/next/no-page-custom-font --
- * App Router (Next 14) uses the <link> + preconnect pattern in <head>;
- * this lint rule targets the Pages Router's _document.js. */
-
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+
+/**
+ * Velouté design system pairing (D-035 / Sprint G):
+ *   • Playfair Display — editorial headings, brand titles
+ *   • Plus Jakarta Sans — functional UI body, prices (tabular)
+ *
+ * Loaded through `next/font`, so the woff2 files are downloaded at build
+ * time and served from our own origin. The old `<link>` to
+ * fonts.googleapis.com sent every visitor's browser to Google - a third
+ * party request on a page that holds a restaurant's menu and its
+ * customers' data (KVKK), one more DNS/TLS handshake before the first
+ * paint, and a dependency that can fail without us noticing.
+ */
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-heading",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-body",
+  weight: ["400", "500", "600", "700"],
+});
 
 /**
  * The root layout is responsible for four Sprint 12A concerns:
@@ -101,28 +125,11 @@ export default function RootLayout({
   const initialTheme = resolveInitialTheme();
 
   return (
-    <html lang="tr" data-theme={initialTheme === "system" ? undefined : initialTheme}>
-      <head>
-        {/* Google Fonts — Playfair Display SC (heading brand) + Karla (UI body).
-         *  The App Router (Next 14) uses the <link> approach for self-hosted
-         *  preconnect + stylesheet hints. The next/font loader is an alternative
-         *  but adds bundle weight for a small marketing-style site, so we keep
-         *  this pattern (the lint rule targets the Pages router). */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        {/* Velouté design system pairing (D-035 / Sprint G):
-         *   • Playfair Display — editorial headings, brand titles
-         *   • Plus Jakarta Sans — functional UI body, prices (tabular) */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang="tr"
+      data-theme={initialTheme === "system" ? undefined : initialTheme}
+      className={`${playfair.variable} ${jakarta.variable}`}
+    >
       <body className="min-h-screen">
         <a href="#main-content" className="skip-to-content">
           İçeriğe geç
