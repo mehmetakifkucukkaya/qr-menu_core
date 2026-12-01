@@ -27,6 +27,7 @@
     "type-check:e2e": "tsc -p e2e/tsconfig.json",
     "test:cart-store": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/cart-store.test.ts",
     "test:roles": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/roles.test.ts",
+    "test:theme-vars": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/theme-vars.test.ts",
     "test:datetime": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/datetime.test.ts",
     "test:set-cookie": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/set-cookie.test.ts",
     "test:kitchen-board": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/kitchen-board.test.ts",

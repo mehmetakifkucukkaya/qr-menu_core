@@ -13,6 +13,7 @@ import {
 } from "@/lib/api-account";
 import { fetchPublicSettings } from "@/lib/api-public";
 import { humanizeSlug } from "@/lib/format";
+import { themeVars } from "@/lib/theme-vars";
 import {
   buildAlternates,
   buildJsonLdRestaurant,
@@ -308,7 +309,11 @@ function MenuView({
     categories.every((c) => c.items.length === 0);
 
   return (
-    <main id="main-content" className="min-h-screen bg-background">
+    <main
+      id="main-content"
+      className="min-h-screen bg-background"
+      style={themeVars(theme) as React.CSSProperties}
+    >
       <MenuViewClient
         publicSettings={publicSettings}
         businessSlug={businessSlug}
@@ -328,7 +333,6 @@ function MenuView({
             the menu grid — preserves the pre-B3b visual order. */}
         <PremiumHero
           business={business}
-          theme={theme}
           cta={cta}
           menuName={menu?.name}
         />

@@ -6,14 +6,12 @@ import { mediaSrc } from "@/lib/media-url";
 import type {
   PublicMenuBusiness,
   PublicMenuCta,
-  PublicMenuTheme,
 } from "@/types/menu";
 import { BusinessMark } from "./BusinessMark";
 import { ContactActions } from "./ContactActions";
 
 interface PremiumHeroProps {
   business: PublicMenuBusiness;
-  theme: PublicMenuTheme | null;
   cta: PublicMenuCta;
   /** Name of the menu being shown (a venue can publish several). */
   menuName?: string | null;
@@ -38,11 +36,11 @@ interface PremiumHeroProps {
  * ANALYSIS_1 F-13, and the WhatsApp tile used to be a dead `#contact` link,
  * F-14: it now opens the tenant's real WhatsApp number.)
  *
- * Per-business theme: the tenant's colours are applied as CSS variables on
- * this section. Only the colours the tenant actually set are overridden, and
- * the text colour used on top of their primary is derived for contrast.
+ * Per-business theme variables live on the outer `<main>` in `page.tsx`, so
+ * the whole menu (hero, chips, item cards, prices, buttons, cart) shares the
+ * tenant's palette.
  */
-export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps) {
+export function PremiumHero({ business, cta, menuName }: PremiumHeroProps) {
   const hasRealCover =
     Boolean(business.cover_image) && !business.cover_image!.startsWith("data:");
 
@@ -52,7 +50,6 @@ export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps
   return (
     <section
       className="relative w-full bg-background font-body text-text"
-      style={themeVars(theme)}
       aria-labelledby="business-name"
     >
       {/* ── Cover ─────────────────────────────────────────────── */}
@@ -83,7 +80,7 @@ export function PremiumHero({ business, theme, cta, menuName }: PremiumHeroProps
         {hasRealCover ? (
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/25"
+            className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/30"
           />
         ) : null}
       </div>
@@ -169,67 +166,4 @@ function CoverArtwork() {
       />
     </div>
   );
-}
-
-/* ── Tenant theme → CSS variables ──────────────────────────────────────── */
-
-type Rgb = [number, number, number];
-
-/** "#RRGGBB" / "#RGB" → [r, g, b], or null when it isn't a hex colour. */
-function parseHex(hex: string | null | undefined): Rgb | null {
-  if (!hex) return null;
-  const cleaned = hex.replace("#", "").trim();
-  const full =
-    cleaned.length === 3
-      ? cleaned
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : cleaned;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
-  return [
-    parseInt(full.slice(0, 2), 16),
-    parseInt(full.slice(2, 4), 16),
-    parseInt(full.slice(4, 6), 16),
-  ];
-}
-
-/** WCAG relative luminance. */
-function luminance([r, g, b]: Rgb): number {
-  const channel = (c: number) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-}
-
-function contrast(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-/** White or near-black text, whichever reads better on `background`. */
-function readableOn(background: Rgb): Rgb {
-  const white: Rgb = [255, 255, 255];
-  const ink: Rgb = [26, 30, 33];
-  return contrast(background, white) >= contrast(background, ink) ? white : ink;
-}
-
-function themeVars(theme: PublicMenuTheme | null): React.CSSProperties {
-  if (!theme) return {};
-  const vars: Record<string, string> = {};
-  const fields: Array<[string | null | undefined, string]> = [
-    [theme.primary_color, "--color-primary"],
-    [theme.secondary_color, "--color-secondary"],
-    [theme.accent_color, "--color-accent"],
-    [theme.background_color, "--color-background"],
-    [theme.text_color, "--color-text"],
-  ];
-  for (const [hex, name] of fields) {
-    const rgb = parseHex(hex);
-    if (rgb) vars[name] = rgb.join(" ");
-  }
-  const primary = parseHex(theme.primary_color);
-  if (primary) vars["--color-primary-foreground"] = readableOn(primary).join(" ");
-  return vars as React.CSSProperties;
 }
