@@ -137,7 +137,7 @@ export function AdminNavList({ role, features, onNavigate }: AdminNavListProps) 
       {filterNavGroups(ADMIN_NAV_GROUPS, role, features).map((group, index) => (
         <div key={group.label ?? index} className={group.label ? "pt-4" : undefined}>
           {group.label ? (
-            <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-outline">
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-outline/90">
               {group.label}
             </p>
           ) : null}
@@ -155,9 +155,9 @@ export function AdminNavList({ role, features, onNavigate }: AdminNavListProps) 
                     onClick={onNavigate}
                     aria-current={isActive ? "page" : undefined}
                     className={clsx(
-                      "group flex h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors duration-200",
+                      "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors duration-200",
                       isActive
-                        ? "bg-primary-soft font-semibold text-primary"
+                        ? "bg-primary-soft pl-4 font-semibold text-primary ring-1 ring-inset ring-primary/15 before:absolute before:bottom-2.5 before:left-1 before:top-2.5 before:w-1 before:rounded-full before:bg-primary"
                         : "font-medium text-muted hover:bg-surface-low hover:text-text",
                     )}
                   >

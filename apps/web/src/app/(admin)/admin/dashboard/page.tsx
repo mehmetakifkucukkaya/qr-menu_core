@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   Building2,
   ChefHat,
+  ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
@@ -244,29 +245,34 @@ async function DashboardContent({ cookieHeader }: { cookieHeader: string }) {
             backgroundSize: "20px 20px",
           }}
         />
-        <div className="relative">
-          <p className="text-sm font-medium text-primary-foreground/80">
-            Hoş geldin
-          </p>
-          {/* The business name is the title: "Admin Paneli" on every screen
-              tells the owner nothing about whose café they are in. */}
-          <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            {summary?.organization?.name ?? "Yönetim paneli"}
-          </h1>
-          <p className="mt-2 text-[0.9375rem] text-primary-foreground/85">
-            {summary?.organization ? (
-              <>
-                İşletmeniz için özet: menüdeki ürün sayısı, son hareketler ve
-                masaya çıkan siparişler.
-              </>
-            ) : (
-              <>
-                Bugün menünüze yeni ürünler ekleyebilir, fiyatları
-                güncelleyebilir veya temanızı özelleştirebilirsiniz.
-              </>
-            )}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2.5">
+        <div className="relative md:flex md:items-end md:justify-between md:gap-8">
+          <div className="min-w-0">
+            <span className="inline-flex items-center rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold text-primary-foreground ring-1 ring-inset ring-white/20 backdrop-blur-sm">
+              Yönetim Özeti
+            </span>
+            <p className="mt-3 text-sm font-medium text-primary-foreground/80">
+              Hoş geldin
+            </p>
+            {/* The business name is the title: "Admin Paneli" on every screen
+                tells the owner nothing about whose café they are in. */}
+            <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+              {summary?.organization?.name ?? "Yönetim paneli"}
+            </h1>
+            <p className="mt-2 max-w-2xl text-[0.9375rem] text-primary-foreground/85">
+              {summary?.organization ? (
+                <>
+                  İşletmeniz için özet: menüdeki ürün sayısı, son hareketler ve
+                  masaya çıkan siparişler.
+                </>
+              ) : (
+                <>
+                  Bugün menünüze yeni ürünler ekleyebilir, fiyatları
+                  güncelleyebilir veya temanızı özelleştirebilirsiniz.
+                </>
+              )}
+            </p>
+          </div>
+          <div className="mt-6 flex shrink-0 flex-wrap gap-2.5 md:mt-0">
             {slug ? (
               <a
                 href={`/m/${slug}`}
@@ -459,15 +465,21 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 transition-shadow duration-200 hover:shadow-md sm:p-5">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-        {icon}
-      </span>
+    <div className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/75 transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/25 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/15">
+          {icon}
+        </span>
+        {hint ? (
+          <span className="rounded-pill bg-surface-low px-2.5 py-0.5 text-[11px] font-semibold text-muted ring-1 ring-inset ring-border/60">
+            {hint}
+          </span>
+        ) : null}
+      </div>
       <p className="mt-4 font-heading text-3xl font-semibold tabular-nums leading-none text-text">
         {value}
       </p>
       <p className="mt-2 text-sm font-semibold text-text">{label}</p>
-      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -477,7 +489,7 @@ function EventRow({ event }: { event: AuditEvent }) {
   const { icon: Icon, tone } = ACTION_STYLE[event.action] ?? FALLBACK_ACTION_STYLE;
   const actor = event.actor === "system" ? "Sistem" : event.actor;
   return (
-    <li className="flex items-start gap-3.5 py-3.5">
+    <li className="-mx-2 flex items-start gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-surface-low/70">
       <span
         aria-hidden
         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}
@@ -500,7 +512,7 @@ function EventRow({ event }: { event: AuditEvent }) {
       </div>
       <time
         dateTime={event.created_at}
-        className="shrink-0 pt-0.5 text-xs text-muted"
+        className="shrink-0 rounded-pill bg-surface-low px-2.5 py-0.5 text-xs font-medium text-muted"
       >
         {formatRelative(event.created_at)}
       </time>
@@ -522,10 +534,10 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="group block rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 transition-shadow duration-200 hover:shadow-md hover:ring-border-strong sm:p-5"
+      className="group block rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/75 transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/25 sm:p-5"
     >
       <div className="flex items-start gap-3.5">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/15 transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
           {icon}
         </span>
         <div className="min-w-0 flex-1">
@@ -534,6 +546,10 @@ function QuickLink({
           </p>
           <p className="mt-1 text-sm text-muted">{description}</p>
         </div>
+        <ChevronRight
+          className="mt-1 h-4 w-4 shrink-0 text-outline transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
+          aria-hidden
+        />
       </div>
     </Link>
   );
