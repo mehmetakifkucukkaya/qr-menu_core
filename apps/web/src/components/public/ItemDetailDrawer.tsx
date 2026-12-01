@@ -14,7 +14,7 @@ import {
   Wine,
   Weight,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -74,6 +74,11 @@ export function ItemDetailDrawer({
   );
   const add = useCartStore((s) => s.add);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const [draftQty, setDraftQty] = useState(1);
+
+  useEffect(() => {
+    setDraftQty(1);
+  }, [item?.id]);
 
   if (!item) {
     return (
@@ -125,7 +130,7 @@ export function ItemDetailDrawer({
         currency: item.currency,
         image: item.image ?? null,
       },
-      1,
+      draftQty,
     );
   };
 
@@ -181,13 +186,44 @@ export function ItemDetailDrawer({
                 </button>
               </div>
             ) : (
-              <Button
-                size="lg"
-                onClick={handleAdd}
-                leadingIcon={<ShoppingBag className="h-[1.125rem] w-[1.125rem]" aria-hidden />}
-              >
-                {copy.addToCart}
-              </Button>
+              <div className="flex items-center gap-2.5">
+                <div
+                  role="group"
+                  aria-label={copy.itemQuantity(item.name)}
+                  className="flex h-12 items-center rounded-pill bg-surface-low ring-1 ring-border-strong"
+                >
+                  <button
+                    type="button"
+                    aria-label={copy.decrease}
+                    disabled={draftQty <= 1}
+                    onClick={() => setDraftQty((q) => Math.max(1, q - 1))}
+                    className="flex h-12 w-11 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90 disabled:opacity-40"
+                  >
+                    <Minus className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+                  </button>
+                  <span
+                    aria-live="polite"
+                    className="min-w-[1.5rem] text-center text-base font-bold tabular-nums"
+                  >
+                    {draftQty}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={copy.increase}
+                    onClick={() => setDraftQty((q) => Math.min(99, q + 1))}
+                    className="flex h-12 w-11 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
+                  >
+                    <Plus className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+                  </button>
+                </div>
+                <Button
+                  size="lg"
+                  onClick={handleAdd}
+                  leadingIcon={<ShoppingBag className="h-[1.125rem] w-[1.125rem]" aria-hidden />}
+                >
+                  {copy.addToCart}
+                </Button>
+              </div>
             )
           ) : null}
         </div>

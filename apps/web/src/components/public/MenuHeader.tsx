@@ -93,13 +93,11 @@ export function MenuHeader({
 
           <div className="flex shrink-0 items-center gap-2">
             <LocaleSelector current={locale} />
-            <div className="hidden sm:block">
-              <AccountHeaderChip
-                locale={locale}
-                initialProfile={headerInitial}
-                initialLoyaltyBalance={headerLoyaltyBalance}
-              />
-            </div>
+            <AccountHeaderChip
+              locale={locale}
+              initialProfile={headerInitial}
+              initialLoyaltyBalance={headerLoyaltyBalance}
+            />
             <HeaderCartIcon locale={locale} />
           </div>
         </div>

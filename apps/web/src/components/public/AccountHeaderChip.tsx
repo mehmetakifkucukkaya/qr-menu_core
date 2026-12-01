@@ -83,10 +83,10 @@ export function AccountHeaderChip({
         href="/account/login"
         prefetch={false}
         aria-label={copy.signInAria}
-        className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-surface/90 px-3.5 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface"
+        className="inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-1.5 rounded-pill bg-surface/90 px-3 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface sm:px-3.5"
       >
         <LogIn className="h-4 w-4" aria-hidden />
-        <span>{copy.signIn}</span>
+        <span className="hidden sm:inline">{copy.signIn}</span>
       </Link>
     );
   }
