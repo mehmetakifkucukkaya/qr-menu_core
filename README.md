@@ -1,93 +1,100 @@
-# QR Menü — qr-menu_core
+# QR Menü — `qr-menu_core`
 
-**QR Menü / Restoran Mini Sistem V1** — mobil-first dijital menü, admin panel, QR kod, çoklu dil, tema ve basit analytics.
+Restoran ve kafeler için çok kiracılı (multi-tenant) **QR Menü, Masa Siparişi ve Mutfak Ekranı** uygulaması.
 
-> Bu repo **V1'in uygulama repo'sudur**. Plan, PRD, sprint ve karar dokümanları `myagency/product-plans/qr-menu/` altındadır. Mimari kararlar için [`DECISIONS.md`](./DECISIONS.md) referans alınır.
+Mimari kararlar ve geçmiş için [`DECISIONS.md`](./DECISIONS.md) dosyasına bakın.
 
-## Hızlı Bakış
+## Teknoloji Yığını
 
-| Konu | Seçim |
+| Katman | Seçim |
 |---|---|
-| Backend | Django 5.x + Django REST Framework |
-| Frontend | Next.js 14+ (tek app + `(public)` / `(admin)` route group) |
+| Backend | Django 5.2 + Django REST Framework 3.16 (`backend/`) |
+| Frontend | Next.js 14.2.35 + React 18 + Tailwind CSS + Zustand · Node 24 LTS (`apps/web/`) |
 | Veritabanı | PostgreSQL 16 |
-| Deploy | Docker Compose · Hetzner VPS · Cloudflare DNS · Caddy |
-| Demo işletme | Modern Cafe (5+ kategori, 25+ ürün) |
-| Dil | TR / EN (fallback: organization.default_locale) |
-| API contract | `docs/API_CONTRACT.md` (Sprint 1'de oluşur) |
+| Dağıtım | Docker Compose · Caddy · Cloudflare DNS |
+| Kalite Kapısı | `scripts/release_gate.sh` (pytest + tsc + lint + unit testler + Playwright E2E) |
+
+## Modül Durumu
+
+### Pilot & Canlı Kullanıma Hazır Modüller
+- **Public Menü (`/m/[businessSlug]` & `/m/[businessSlug]/print`):** Mobil öncelikli dijital menü, TR/EN çoklu dil + fallback, kategori navigasyonu, alerjen/diyet/mevzuat bilgileri, A4 yazdırılabilir menü çıktısı, işletme teması ve iletişim aksiyonları.
+- **İşletme Yönetim Paneli (`/admin/*`):** Menü, kategori, ürün, fiyat/eski fiyat, medya kütüphanesi, tema, QR kod üretimi/indirme, analitik, denetim kaydı (`AuditEvent`) ve ekip yönetimi.
+- **Rol Bazlı Erişim:** `owner`, `manager`, `staff`, `kitchen` rolleri için merkezi `RoleGateMiddleware` ve plan modüllerine göre filtrelenen admin navigasyonu; zorunlu geçici şifre değişimi ve e-postayla self-serve şifre sıfırlama (`/password/forgot`, `/password/reset`).
+- **Sipariş & Mutfak Panosu (`/admin/orders`, `/admin/kitchen`):** Sepet, masa siparişi, ürün satırı notları, 3 sütunlu koyu mutfak ekranı (yoklama, sesli uyarı, wake lock, satır kilitli durum makinesi, zorunlu iptal nedeni).
+- **Plan, Limit & Ajans Yönetimi:** 4 paket (`basic`, `pro`, `orders`, `ops`), özellik bayrakları, aylık kullanım sayaçları, ortak Türkçe `UpgradeNotice` (402/403), Türkçe güçlendirilmiş Django Admin ve `manage.py create_tenant`.
+
+### Varsayılan Kapalı / Pilot Dışı / V2 Adayları
+- **Self-serve kayıt (`/signup`):** `SIGNUP_ENABLED=False` ile varsayılan kapalı (pilot müşteriler ajans tarafından `create_tenant` veya Django admin üzerinden açılır).
+- **Sadakat & Müşteri Hesapları (`apps/account`):** Pilot kapsamında planlarda kapalı; genel kullanıma açılmadan önce ek kiracı izolasyon sertleştirmesi planlıdır.
+- **AI PDF Import & AI Çeviri (`apps/pdf_import`, `apps/translate`):** OpenAI/Anthropic entegrasyonu mevcut; kota/zaman aşımı koruması eklenene kadar pilot müşterilerde kapalı tutulur.
+- **Online Ödeme (`apps/payment`):** Stripe altyapısı mevcut (`payments_enabled` varsayılan kapalı); **iyzico** adaptörü V2 placeholder (`NotImplementedError`) durumundadır.
 
 ## Repo Yapısı
 
-```
+```text
 agency-qr-menu/
-├── README.md
-├── LICENSE                 (MIT)
-├── DECISIONS.md            (mimari kararlar)
-├── .env.example
-├── .gitignore
-├── docker-compose.yml      (local)
-├── docker-compose.production.yml
-├── backend/                (Django + DRF)
-│   ├── pyproject.toml
-│   ├── manage.py
-│   ├── config/
-│   │   └── settings/{base,local,test,production}.py
-│   └── apps/
-│       ├── core/ accounts/ organizations/ branches/
-│       ├── menu/ media/ theme/ qr/ analytics/ audit/ health/
-│       └── ...
-├── apps/
-│   └── web/                (Next.js monorepo)
-│       └── src/
-│           ├── app/
-│           │   ├── (public)/m/[businessSlug]/page.tsx
-│           │   └── (admin)/{login,dashboard,menus,...}/page.tsx
-│           ├── components/
-│           ├── features/{public-menu,admin-dashboard,...}/
-│           └── lib/
-├── docs/
-│   ├── API_CONTRACT.md
-│   ├── DEPLOYMENT.md
-│   ├── DEMO_SCRIPT.md
-│   └── DEMO_IMAGES.md      (görsel envanteri)
-└── scripts/
-    └── seed_demo.py
+├── DECISIONS.md                    (mimari karar günlüğü: D-001..D-052)
+├── Caddyfile
+├── docker-compose.yml              (lokal yığın)
+├── docker-compose.production.yml   (production yığın)
+├── backend/                        (Django + DRF)
+│   ├── config/settings/{base,local,test,production}.py
+│   ├── apps/                       (18 Django uygulaması)
+│   │   ├── account/ accounts/ analytics/ audit/ billing/ branches/
+│   │   ├── core/ health/ media/ menu/ onboarding/ orders/
+│   │   └── organizations/ payment/ pdf_import/ qr/ theme/ translate/
+│   └── tests/
+├── apps/web/                       (Next.js App Router)
+│   ├── src/app/(public)/           (/m/[businessSlug], /account)
+│   ├── src/app/(admin)/            (/admin/*, /login, /password/*)
+│   ├── src/app/signup/
+│   └── e2e/                        (Playwright akış testleri)
+├── scripts/
+│   ├── release_gate.sh             (tam doğrulama kapısı)
+│   ├── validate_prod_env.sh        (.env.production doğrulayıcı)
+│   ├── backup.sh / restore.sh      (Postgres + medya yedeği & geri yükleme)
+│   └── smoke_test.sh
+└── docs/
+    ├── API_CONTRACT.md
+    ├── AGENCY_RUNBOOK.md
+    ├── DEPLOYMENT.md
+    ├── KITCHEN_GUIDE.md
+    └── TROUBLESHOOTING.md
 ```
 
-## Sprint Planı (özet)
-
-| Sprint | Süre | Amaç |
-|---|---|---|
-| 0 | 0.5-1 gün | Kararları netleştir — ✅ tamamlandı |
-| 1 | 1-2 gün | Repo scaffold + Backend core (Django, PostgreSQL, Org, Branch, Theme, auth, health, Docker) |
-| 2 | 2-3 gün | Menü domain backend (Menu, Category, Item, translation, allergen/tag, CRUD, reorder, fallback) |
-| 3 | 3-4 gün | Public API + Public Menü UI (`/m/[businessSlug]`, mobile-first) |
-| 4 | 3-4 gün | Admin Panel V1 |
-| 5 | 2-3 gün | QR, Media, Analytics |
-| 6 | 3-5 gün | Demo, Polish, QA, Deploy |
-
-Detay: `product-plans/qr-menu/SPRINT_PLAN.md`.
-
-## Geliştirme (Sprint 1 sonrası)
+## Geliştirme ve Doğrulama
 
 ```bash
-# Lokal geliştirme
-docker compose up
+# Lokal yığını ayağa kaldır
+docker compose up -d --build
 
-# Backend health kontrolü
-curl http://localhost:8000/health
+# Referans alerjen/etiket ve demo verisi (yalnızca DEBUG=True ortamda)
+docker compose exec backend python manage.py seed_allergens_tags
+docker compose exec backend python manage.py seed_demo
 
-# Test
-docker compose exec backend pytest
+# Yeni pilot müşteri oluşturma
+docker compose exec backend python manage.py create_tenant \
+  --name "Örnek Kafe" --slug ornek-kafe --owner-email owner@example.com --plan basic
 
-# Lint/typecheck (frontend)
-cd apps/web && npm run lint && npm run typecheck
+# Backend testleri ve sistem kontrolü
+cd backend && python3 -m pytest -q
+cd backend && python3 manage.py check
+
+# Frontend tip kontrolü, lint ve build
+cd apps/web && npm run type-check && npm run lint && npm run build
+
+# Tam sürüm kapısı (CI ile aynı kapı; tarayıcı testleri olmadan: SKIP_E2E=1)
+bash scripts/release_gate.sh
 ```
+
+## Dokümantasyon
+
+- Dağıtım ve yedekleme: [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)
+- Ajans operasyon rehberi: [`docs/AGENCY_RUNBOOK.md`](./docs/AGENCY_RUNBOOK.md)
+- Mutfak ekranı rehberi: [`docs/KITCHEN_GUIDE.md`](./docs/KITCHEN_GUIDE.md)
+- API sözleşmesi: [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md)
+- Sorun giderme: [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md)
 
 ## Lisans
 
-MIT — see [`LICENSE`](./LICENSE).
-
-## V1 Dışı (V2 adayları)
-
-Online ödeme, masa siparişi, mutfak ekranı, garson çağırma, POS entegrasyonu, rezervasyon, müşteri hesabı, sadakat, AI menü import.
+MIT — [`LICENSE`](./LICENSE).
