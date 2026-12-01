@@ -633,6 +633,16 @@ class AdminCustomerListView(APIView):
         )
 
 
+def _customer_belongs_to_org(customer: Customer, org) -> bool:
+    """Return True iff ``customer`` has at least one Order or LoyaltyTransaction at ``org``."""
+    return (
+        _customer_orders_qs(customer).filter(organization=org).exists()
+        or LoyaltyTransaction.objects.filter(
+            organization=org, customer=customer
+        ).exists()
+    )
+
+
 class AdminCustomerDetailView(APIView):
     """GET /api/v1/account/admin/customers/<id> — detail.
 
@@ -652,13 +662,7 @@ class AdminCustomerDetailView(APIView):
             return _err("customer.not_found", "Müşteri bulunamadı.", 404)
 
         # Cross-tenant guard: 404 if no history at this org.
-        has_history = (
-            _customer_orders_qs(customer).filter(organization=org).exists()
-            or LoyaltyTransaction.objects.filter(
-                organization=org, customer=customer
-            ).exists()
-        )
-        if not has_history:
+        if not _customer_belongs_to_org(customer, org):
             return _err("customer.not_found", "Müşteri bulunamadı.", 404)
 
         balance = customer_balance(customer=customer, organization=org)
@@ -711,6 +715,8 @@ class AdminLoyaltyAdjustView(APIView):
             return _err("customer.not_found", "Müşteri bulunamadı.", 404)
         customer = Customer.objects.filter(pk=pk).first()
         if customer is None:
+            return _err("customer.not_found", "Müşteri bulunamadı.", 404)
+        if not _customer_belongs_to_org(customer, org):
             return _err("customer.not_found", "Müşteri bulunamadı.", 404)
 
         serializer = LoyaltyAdjustSerializer(data=request.data)

@@ -115,6 +115,69 @@ def test_admin_customer_list_cross_tenant_404(api_client, org_a, org_b):
     assert response.status_code == 404
 
 
+def test_admin_loyalty_adjust_cross_tenant_returns_404(api_client, org_a, org_b):
+    """F-10: admin in org_b cannot adjust points for a customer who only belongs to org_a."""
+    from apps.account.models import LoyaltyTransaction
+    from apps.orders.models import Order
+
+    make_loyalty_settings(org_a, is_enabled=True)
+    make_loyalty_settings(org_b, is_enabled=True)
+    customer = make_customer(email="cross-adjust@example.com")
+    Order.objects.create(
+        organization=org_a,
+        order_number="CR-ADJ-001",
+        customer_name="X",
+        customer_phone="555",
+        total_amount=Decimal("10"),
+        currency="TRY",
+        customer=customer,
+    )
+    _admin_login(api_client, "owner-b@example.com")
+    response = api_client.post(
+        f"/api/v1/account/admin/customers/{customer.id}/loyalty-adjust",
+        data={"delta_points": 50, "note": "x"},
+        format="json",
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "customer.not_found"
+    assert not LoyaltyTransaction.objects.filter(
+        organization=org_b, customer=customer
+    ).exists()
+    assert not AuditEvent.objects.filter(action="loyalty_adjusted").exists()
+
+
+def test_admin_loyalty_adjust_unaffiliated_customer_returns_404(api_client, org_a):
+    """F-10: admin cannot adjust points for a customer with no order or loyalty history at org_a."""
+    make_loyalty_settings(org_a, is_enabled=True)
+    customer = make_customer(email="unaffiliated-adj@example.com")
+    _admin_login(api_client, "owner-a@example.com")
+    response = api_client.post(
+        f"/api/v1/account/admin/customers/{customer.id}/loyalty-adjust",
+        data={"delta_points": 25, "note": "no history"},
+        format="json",
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "customer.not_found"
+
+
+def test_admin_loyalty_adjust_allows_customer_with_loyalty_history_only(
+    api_client, org_a
+):
+    """Customer with only a LoyaltyTransaction at org_a (no Order) is valid for org_a admin."""
+    make_loyalty_settings(org_a, is_enabled=True)
+    customer = make_customer(email="loyalty-only-adj@example.com")
+    make_earn_txn(customer, org_a, points=40)
+    _admin_login(api_client, "owner-a@example.com")
+    response = api_client.post(
+        f"/api/v1/account/admin/customers/{customer.id}/loyalty-adjust",
+        data={"delta_points": 15, "note": "bonus"},
+        format="json",
+    )
+    assert response.status_code == 200
+    body = response.json()["data"]
+    assert body["new_balance"] == 55
+
+
 # ---------------------------------------------------------------------------
 # 3. Customer-side isolation (cookie swap)
 # ---------------------------------------------------------------------------

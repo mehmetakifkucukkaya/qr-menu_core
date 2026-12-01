@@ -466,6 +466,17 @@ def test_admin_loyalty_adjust_decreases_balance(api_client, org_a):
 def test_admin_loyalty_adjust_zero_returns_400(api_client, org_a):
     _admin_login(api_client, "owner-a@example.com")
     customer = make_customer(email="zero@example.com")
+    from apps.orders.models import Order
+
+    Order.objects.create(
+        organization=org_a,
+        order_number="ZERO-001",
+        customer_name="Zero",
+        customer_phone="555",
+        total_amount=Decimal("10"),
+        currency="TRY",
+        customer=customer,
+    )
     response = api_client.post(
         f"/api/v1/account/admin/customers/{customer.id}/loyalty-adjust",
         data={"delta_points": 0},
