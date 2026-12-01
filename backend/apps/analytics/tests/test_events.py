@@ -239,3 +239,23 @@ def test_qr_open_unknown_qr_silently_ignored(api_client, org_a):
     events = MenuViewEvent.objects.filter(organization=org_a, event_type="qr_open")
     assert events.count() == 1
     assert events.first().qr_code_id is None
+
+
+def test_record_usage_failure_is_logged_and_still_returns_204(
+    api_client, org_a, monkeypatch, caplog
+):
+    """If record_usage raises, log it and still return 204 instead of 500."""
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("counter unavailable")
+
+    monkeypatch.setattr("apps.billing.services.record_usage", _boom)
+
+    client = APIClient()
+    with caplog.at_level("ERROR", logger="apps.analytics.views_public"):
+        response = _post_event(client, event_type="menu_view")
+
+    assert response.status_code == 204
+    assert MenuViewEvent.objects.filter(organization=org_a, event_type="menu_view").count() == 1
+    assert "record_usage failed" in caplog.text
+

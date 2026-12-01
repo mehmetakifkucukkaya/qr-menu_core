@@ -39,6 +39,8 @@ Sprint A (Faz 1.3) — ``qr_open`` side-effects:
 
 from __future__ import annotations
 
+import logging
+
 from django.db import transaction
 from django.db.models import F
 from rest_framework import status
@@ -54,6 +56,7 @@ from apps.qr.models import QRCode
 from .hashing import client_ip, hash_value, user_agent
 from .models import MenuViewEvent
 
+logger = logging.getLogger(__name__)
 
 PATH_MAX = 500
 
