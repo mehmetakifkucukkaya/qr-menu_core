@@ -79,6 +79,8 @@ export default async function LoginPage({ searchParams }: PageProps) {
     redirect(nextPath);
   }
 
+  const supportEmail = process.env.SUPPORT_EMAIL?.trim() || null;
+
   const demoHint = process.env.NEXT_PUBLIC_ADMIN_DEMO_HINT
     ? {
         email: process.env.NEXT_PUBLIC_ADMIN_DEMO_EMAIL ?? "admin@modern-cafe.local",
@@ -161,12 +163,16 @@ export default async function LoginPage({ searchParams }: PageProps) {
 
           <p className="mt-4 text-center text-sm text-muted">
             Sorun mu yaşıyorsunuz?{" "}
-            <a
-              href="mailto:support@qr-menu.local"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Destek
-            </a>
+            {supportEmail ? (
+              <a
+                href={`mailto:${supportEmail}`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Destek
+              </a>
+            ) : (
+              <span>Ajansınızla iletişime geçin.</span>
+            )}
           </p>
         </div>
       </section>

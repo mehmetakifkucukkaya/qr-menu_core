@@ -18,7 +18,7 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
  * paint, and a dependency that can fail without us noticing.
  */
 const playfair = Playfair_Display({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-heading",
   weight: ["400", "500", "600", "700"],
@@ -26,7 +26,7 @@ const playfair = Playfair_Display({
 });
 
 const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-body",
   weight: ["400", "500", "600", "700"],
@@ -58,11 +58,9 @@ export const metadata: Metadata = {
     template: "%s · QR Menü",
   },
   description:
-    "Modern Cafe için mobil-first dijital menü — QR kod ile açılır, TR/EN çoklu dil, gerçek zamanlı fiyat güncellemesi.",
+    "Restoran ve kafeler için mobil öncelikli dijital QR menü, masa siparişi ve mutfak ekranı.",
   applicationName: "QR Menü",
-  keywords: ["qr menu", "dijital menü", "cafe", "restoran", "modern cafe", "türkiye"],
-  authors: [{ name: "Modern Cafe" }],
-  creator: "Modern Cafe",
+  keywords: ["qr menu", "dijital menü", "restoran", "kafe", "masa siparişi", "türkiye"],
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"),
   openGraph: {
     type: "website",
@@ -74,7 +72,7 @@ export const metadata: Metadata = {
         url: "/demo-assets/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "Modern Cafe dijital menü",
+        alt: "QR Menü — Dijital Menü",
       },
     ],
   },
@@ -84,11 +82,7 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   icons: {
-    icon: [
-      { url: "/demo-assets/modern-cafe-logo.webp", type: "image/webp" },
-      { url: "/favicon.ico", sizes: "any" },
-    ],
-    apple: "/demo-assets/modern-cafe-logo.webp",
+    icon: [{ url: "/favicon.ico", sizes: "any" }],
   },
 };
 

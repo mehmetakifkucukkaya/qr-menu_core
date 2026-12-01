@@ -13,6 +13,8 @@ export const revalidate = 0;
  * has to call the agency to get back into their own panel.
  */
 export default function ForgotPasswordPage() {
+  const supportEmail = process.env.SUPPORT_EMAIL?.trim() || null;
+
   return (
     <main className="grid min-h-screen bg-background lg:grid-cols-2">
       <aside className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-14">
@@ -74,12 +76,16 @@ export default function ForgotPasswordPage() {
 
           <p className="mt-8 text-center text-sm text-muted">
             Sorun mu yaşıyorsunuz?{" "}
-            <a
-              href="mailto:support@qr-menu.local"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Destek
-            </a>
+            {supportEmail ? (
+              <a
+                href={`mailto:${supportEmail}`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Destek
+              </a>
+            ) : (
+              <span>Ajansınızla iletişime geçin.</span>
+            )}
           </p>
         </div>
       </section>
