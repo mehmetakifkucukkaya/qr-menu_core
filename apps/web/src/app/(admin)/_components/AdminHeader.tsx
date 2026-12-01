@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { ROLE_LABELS, type UiRole } from "@/lib/roles";
 import type { CurrentUser } from "@/types/admin";
+import type { FeatureFlags } from "@/types/public";
 import { AdminNavList } from "./AdminNav";
 import { AdminAccountLinks, AdminBrand } from "./AdminSidebarParts";
 
@@ -16,6 +17,8 @@ interface AdminHeaderProps {
   user: CurrentUser;
   /** The signed-in role - decides which links the phone drawer lists. */
   role: UiRole;
+  /** Tenant plan feature flags - hides modules disabled on the plan. */
+  features?: FeatureFlags | null;
   businessName: string;
   businessLogo?: string | null;
   businessSlug?: string | null;
@@ -89,6 +92,7 @@ function buildBreadcrumbs(pathname: string): Crumb[] {
 export function AdminHeader({
   user,
   role,
+  features,
   businessName,
   businessLogo,
   businessSlug,
@@ -205,7 +209,11 @@ export function AdminHeader({
           />
         }
       >
-        <AdminNavList role={role} onNavigate={() => setNavOpen(false)} />
+        <AdminNavList
+          role={role}
+          features={features}
+          onNavigate={() => setNavOpen(false)}
+        />
       </Sheet>
     </>
   );

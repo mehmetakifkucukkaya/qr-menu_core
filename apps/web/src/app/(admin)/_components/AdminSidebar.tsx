@@ -1,10 +1,13 @@
 import type { UiRole } from "@/lib/roles";
+import type { FeatureFlags } from "@/types/public";
 import { AdminNavList } from "./AdminNav";
 import { AdminAccountLinks, AdminBrand } from "./AdminSidebarParts";
 
 interface AdminSidebarProps {
   /** The signed-in role - decides which links are listed. */
   role: UiRole;
+  /** Tenant plan feature flags - hides modules disabled on the plan. */
+  features?: FeatureFlags | null;
   /** Display name for the sidebar brand area. */
   businessName: string;
   businessLogo?: string | null;
@@ -23,6 +26,7 @@ interface AdminSidebarProps {
  */
 export function AdminSidebar({
   role,
+  features,
   businessName,
   businessLogo,
   businessSlug,
@@ -35,7 +39,7 @@ export function AdminSidebar({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        <AdminNavList role={role} />
+        <AdminNavList role={role} features={features} />
       </div>
 
       <div className="border-t border-border p-3">

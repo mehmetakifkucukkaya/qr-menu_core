@@ -124,15 +124,30 @@ export function landingPathFor(role: UiRole): string {
   return "/admin/dashboard";
 }
 
-/** Drop the navigation links - and the groups left empty - a role cannot open. */
-export function filterNavGroups<I extends { href: string }, G extends { items: I[] }>(
+/**
+ * Drop the navigation links - and the groups left empty - a role cannot open
+ * or a plan module disabled for the tenant. When `features` is null/undefined
+ * (e.g. settings fetch failed), falls back to role-only filtering so the UI
+ * stays fail-open while the backend still enforces plan gates.
+ */
+export function filterNavGroups<
+  I extends { href: string; requiredFeature?: string },
+  G extends { items: I[] },
+>(
   groups: readonly G[],
   role: UiRole,
+  features?: Readonly<Record<string, boolean>> | null,
 ): G[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => canAccessAdminPath(role, item.href)),
+      items: group.items.filter((item) => {
+        if (!canAccessAdminPath(role, item.href)) return false;
+        if (features != null && item.requiredFeature !== undefined) {
+          return features[item.requiredFeature] === true;
+        }
+        return true;
+      }),
     }))
     .filter((group) => group.items.length > 0);
 }

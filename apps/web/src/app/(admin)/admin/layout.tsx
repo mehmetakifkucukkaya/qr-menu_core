@@ -10,7 +10,9 @@ import { KitchenShell } from "../_components/KitchenShell";
 import { NoPermission } from "../_components/NoPermission";
 import { fetchCurrentOrganization, fetchCurrentUser, AdminApiError } from "@/lib/api-admin";
 import { fetchTrialStatus } from "@/lib/api-onboarding";
+import { fetchPublicSettings } from "@/lib/api-public";
 import { blockedNotice, canAccessAdminPath, landingPathFor, uiRole } from "@/lib/roles";
+import type { FeatureFlags } from "@/types/public";
 import { UpgradeNotice } from "@/components/billing/UpgradeNotice";
 import { TrialBanner } from "@/components/billing/TrialBanner";
 import { logoutAction } from "../_actions/auth";
@@ -143,10 +145,10 @@ export default async function AdminLayout({
     );
   }
 
-  // ---- 5. Trial status (for the TrialBanner) ----------------------------
-  // Owners only: the banner's call to action is the plan page, which only they
-  // can open. Non-fatal: any failure (network, 403, etc.) → status stays null
-  // and the banner hides itself.
+  // ---- 5. Trial status & tenant feature flags ---------------------------
+  // Owners only for trialStatus: the banner's call to action is the plan page,
+  // which only they can open. Non-fatal: any failure (network, 403, etc.) ->
+  // status stays null and the banner hides itself.
   let trialStatus = null;
   if (role === "owner") {
     try {
@@ -159,11 +161,27 @@ export default async function AdminLayout({
     }
   }
 
+  // Tenant feature flags hide modules disabled in the plan from the sidebar.
+  // Failure is non-fatal (fail-open to role-only filtering; backend enforces).
+  let features: FeatureFlags | null = null;
+  if (businessSlug) {
+    try {
+      const settings = await fetchPublicSettings(businessSlug, {
+        internal: true,
+        cache: "no-store",
+      });
+      features = settings.features;
+    } catch {
+      // Fail-open: role filtering still runs and the server enforces plan rules.
+    }
+  }
+
   // ---- 6. Shell ---------------------------------------------------------
   return (
     <div className="flex min-h-screen bg-background">
       <AdminSidebar
         role={role}
+        features={features}
         businessName={businessName}
         businessLogo={businessLogo}
         businessSlug={businessSlug}
@@ -181,6 +199,7 @@ export default async function AdminLayout({
         <AdminHeader
           user={user}
           role={role}
+          features={features}
           businessName={businessName}
           businessLogo={businessLogo}
           businessSlug={businessSlug}

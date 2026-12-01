@@ -127,3 +127,128 @@ test("an account that cannot use the panel is told why", () => {
   assert.match(blockedNotice(undefined, null)?.title ?? "", /bağlı değil/);
   assert.equal(blockedNotice(undefined, "owner"), null);
 });
+
+const PLAN_NAV_GROUPS = [
+  { items: [{ href: "/admin/dashboard" }] },
+  {
+    label: "Operasyon",
+    items: [
+      { href: "/admin/orders", requiredFeature: "orders_enabled" },
+      { href: "/admin/kitchen", requiredFeature: "orders_enabled" },
+      { href: "/admin/customers", requiredFeature: "customer_accounts_enabled" },
+    ],
+  },
+  {
+    label: "Katalog",
+    items: [
+      { href: "/admin/menus" },
+      { href: "/admin/availability" },
+      { href: "/admin/pdf-import", requiredFeature: "ai_pdf_import_enabled" },
+    ],
+  },
+  {
+    label: "Büyüme",
+    items: [
+      { href: "/admin/loyalty", requiredFeature: "loyalty_enabled" },
+      { href: "/admin/analytics" },
+    ],
+  },
+  {
+    label: "Hesap",
+    items: [{ href: "/admin/billing" }, { href: "/admin/account/password" }],
+  },
+];
+
+const BASIC_FEATURES: Record<string, boolean> = {
+  cart_enabled: false,
+  orders_enabled: false,
+  loyalty_enabled: false,
+  customer_accounts_enabled: false,
+  payments_enabled: false,
+  ai_pdf_import_enabled: false,
+  ai_translate_enabled: false,
+  advanced_analytics_enabled: false,
+};
+
+const OPS_FEATURES: Record<string, boolean> = {
+  cart_enabled: true,
+  orders_enabled: true,
+  loyalty_enabled: true,
+  customer_accounts_enabled: true,
+  payments_enabled: true,
+  ai_pdf_import_enabled: true,
+  ai_translate_enabled: true,
+  advanced_analytics_enabled: true,
+};
+
+test("navigation hides disabled plan modules and drops empty Operasyon group on BASIC", () => {
+  const filtered = filterNavGroups(PLAN_NAV_GROUPS, "owner", BASIC_FEATURES);
+  assert.deepEqual(
+    filtered.map((g) => g.label ?? null),
+    [null, "Katalog", "Büyüme", "Hesap"],
+  );
+  assert.deepEqual(
+    filtered.flatMap((g) => g.items.map((i) => i.href)),
+    [
+      "/admin/dashboard",
+      "/admin/menus",
+      "/admin/availability",
+      "/admin/analytics",
+      "/admin/billing",
+      "/admin/account/password",
+    ],
+  );
+});
+
+test("navigation shows only modules enabled on PRO + orders", () => {
+  const proOrders = {
+    ...BASIC_FEATURES,
+    cart_enabled: true,
+    orders_enabled: true,
+    ai_pdf_import_enabled: true,
+  };
+  const hrefs = filterNavGroups(PLAN_NAV_GROUPS, "owner", proOrders).flatMap((g) =>
+    g.items.map((i) => i.href),
+  );
+  assert.deepEqual(hrefs, [
+    "/admin/dashboard",
+    "/admin/orders",
+    "/admin/kitchen",
+    "/admin/menus",
+    "/admin/availability",
+    "/admin/pdf-import",
+    "/admin/analytics",
+    "/admin/billing",
+    "/admin/account/password",
+  ]);
+});
+
+test("navigation shows all role-permitted links on OPS", () => {
+  const hrefs = filterNavGroups(PLAN_NAV_GROUPS, "owner", OPS_FEATURES).flatMap((g) =>
+    g.items.map((i) => i.href),
+  );
+  assert.equal(hrefs.includes("/admin/orders"), true);
+  assert.equal(hrefs.includes("/admin/kitchen"), true);
+  assert.equal(hrefs.includes("/admin/customers"), true);
+  assert.equal(hrefs.includes("/admin/pdf-import"), true);
+  assert.equal(hrefs.includes("/admin/loyalty"), true);
+});
+
+test("navigation falls back to role-only filtering when features are null or undefined", () => {
+  const fromNull = filterNavGroups(PLAN_NAV_GROUPS, "owner", null).flatMap((g) =>
+    g.items.map((i) => i.href),
+  );
+  const fromUndefined = filterNavGroups(PLAN_NAV_GROUPS, "owner", undefined).flatMap((g) =>
+    g.items.map((i) => i.href),
+  );
+  assert.equal(fromNull.includes("/admin/orders"), true);
+  assert.equal(fromUndefined.includes("/admin/loyalty"), true);
+});
+
+test("staff on BASIC keeps availability and password while orders and kitchen are hidden", () => {
+  const hrefs = filterNavGroups(PLAN_NAV_GROUPS, "staff", BASIC_FEATURES).flatMap((g) =>
+    g.items.map((i) => i.href),
+  );
+  assert.deepEqual(hrefs, ["/admin/availability", "/admin/account/password"]);
+});
+

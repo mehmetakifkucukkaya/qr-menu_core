@@ -24,11 +24,14 @@ import {
 } from "lucide-react";
 
 import { filterNavGroups, type UiRole } from "@/lib/roles";
+import type { FeatureFlags, FeatureName } from "@/types/public";
 
 interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Optional billing feature flag; when false in tenant settings, link is hidden. */
+  requiredFeature?: FeatureName;
 }
 
 interface NavGroup {
@@ -53,9 +56,24 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: "Operasyon",
     items: [
-      { href: "/admin/orders", label: "Siparişler", icon: Receipt },
-      { href: "/admin/kitchen", label: "Mutfak", icon: ChefHat },
-      { href: "/admin/customers", label: "Müşteriler", icon: Users },
+      {
+        href: "/admin/orders",
+        label: "Siparişler",
+        icon: Receipt,
+        requiredFeature: "orders_enabled",
+      },
+      {
+        href: "/admin/kitchen",
+        label: "Mutfak",
+        icon: ChefHat,
+        requiredFeature: "orders_enabled",
+      },
+      {
+        href: "/admin/customers",
+        label: "Müşteriler",
+        icon: Users,
+        requiredFeature: "customer_accounts_enabled",
+      },
     ],
   },
   {
@@ -64,14 +82,24 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { href: "/admin/menus", label: "Menüler", icon: UtensilsCrossed },
       { href: "/admin/availability", label: "Ürün durumu", icon: PackageCheck },
       { href: "/admin/qr-codes", label: "QR Kodlar", icon: QrCode },
-      { href: "/admin/pdf-import", label: "PDF Import", icon: FileUp },
+      {
+        href: "/admin/pdf-import",
+        label: "PDF Import",
+        icon: FileUp,
+        requiredFeature: "ai_pdf_import_enabled",
+      },
       { href: "/admin/media", label: "Medya Kütüphanesi", icon: ImageIcon },
     ],
   },
   {
     label: "Büyüme",
     items: [
-      { href: "/admin/loyalty", label: "Sadakat", icon: Award },
+      {
+        href: "/admin/loyalty",
+        label: "Sadakat",
+        icon: Award,
+        requiredFeature: "loyalty_enabled",
+      },
       { href: "/admin/analytics", label: "Analitik", icon: BarChart3 },
     ],
   },
@@ -90,6 +118,8 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 interface AdminNavListProps {
   /** The signed-in role: links it cannot open are not offered (the server refuses them too). */
   role: UiRole;
+  /** Tenant plan feature flags; links whose requiredFeature is false are hidden. */
+  features?: FeatureFlags | null;
   /** Called after a link is chosen (the phone drawer closes itself). */
   onNavigate?: () => void;
 }
@@ -99,12 +129,12 @@ interface AdminNavListProps {
  * A section counts as current for its own URL and everything beneath it
  * (`/admin/menus/1/edit` keeps "Menüler" highlighted).
  */
-export function AdminNavList({ role, onNavigate }: AdminNavListProps) {
+export function AdminNavList({ role, features, onNavigate }: AdminNavListProps) {
   const pathname = usePathname() ?? "";
 
   return (
     <nav aria-label="Admin navigasyonu" className="flex flex-col gap-0.5">
-      {filterNavGroups(ADMIN_NAV_GROUPS, role).map((group, index) => (
+      {filterNavGroups(ADMIN_NAV_GROUPS, role, features).map((group, index) => (
         <div key={group.label ?? index} className={group.label ? "pt-4" : undefined}>
           {group.label ? (
             <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-outline">
