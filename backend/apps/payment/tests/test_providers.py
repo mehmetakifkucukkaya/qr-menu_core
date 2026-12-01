@@ -103,7 +103,7 @@ def test_stripe_webhook_signature_verify_invalid_raises():
     provider = StripeProvider(api_key="sk_test_x", webhook_secret="whsec_x", is_test_mode=True)
     import stripe as stripe_module
     from unittest.mock import patch
-    from stripe.error import SignatureVerificationError
+    from stripe import SignatureVerificationError
 
     def bad_construct(payload, signature, secret):
         raise SignatureVerificationError("bad sig", sig_header=signature)

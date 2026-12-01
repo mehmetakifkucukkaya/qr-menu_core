@@ -263,7 +263,7 @@ def test_handle_webhook_event_signature_missing_raises(make_payment_settings, or
     from unittest.mock import patch
 
     with patch("apps.payment.providers.stripe.stripe.Webhook.construct_event") as m:
-        from stripe.error import SignatureVerificationError
+        from stripe import SignatureVerificationError
 
         m.side_effect = SignatureVerificationError("bad", "x")
         # Exactly PaymentInvalidSignature - ``(PSIE, Exception)`` accepted any

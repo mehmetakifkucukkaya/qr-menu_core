@@ -15,12 +15,17 @@ comparison internally.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from typing import Optional
 
 import stripe
-from stripe.error import InvalidRequestError, SignatureVerificationError
+from stripe import (
+    APIConnectionError,
+    InvalidRequestError,
+    SignatureVerificationError,
+)
 
 from .base import (
     InvalidSignatureError,
@@ -30,6 +35,15 @@ from .base import (
     RefundReceipt,
     WebhookEvent,
 )
+
+
+def _to_plain_dict(obj):
+    """Recursively convert Stripe dict-like objects into plain Python structures."""
+    if isinstance(obj, Mapping):
+        return {k: _to_plain_dict(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_plain_dict(v) for v in obj]
+    return obj
 
 
 class StripeProvider(PaymentProvider):
@@ -69,7 +83,7 @@ class StripeProvider(PaymentProvider):
                 metadata=metadata,
                 automatic_payment_methods={"enabled": True},
             )
-        except stripe.error.APIConnectionError as exc:
+        except APIConnectionError as exc:
             # Surface a 502 to the caller rather than raising the SDK
             # exception type.
             from ..errors import PaymentProviderUnavailable
@@ -167,7 +181,7 @@ class StripeProvider(PaymentProvider):
             raise InvalidSignatureError(f"Invalid webhook payload: {exc}") from exc
 
         # Normalise to the structured ``WebhookEvent`` dataclass.
-        data = event.to_dict() if hasattr(event, "to_dict") else dict(event)
+        data = _to_plain_dict(event) if isinstance(event, Mapping) else event.to_dict()
         return WebhookEvent(
             provider="stripe",
             event_type=data.get("type", ""),
