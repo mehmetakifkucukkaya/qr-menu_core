@@ -238,6 +238,15 @@ ANTHROPIC_DEFAULT_MODEL = os.environ.get(
     "ANTHROPIC_DEFAULT_MODEL", "claude-3-5-sonnet-20241022"
 )
 
+# Explicit HTTP timeouts & retry caps for external AI SDK calls so slow/hung
+# upstream responses fail fast and fall back cleanly instead of blocking
+# gunicorn workers indefinitely.
+AI_PDF_TIMEOUT_SECONDS = float(os.environ.get("AI_PDF_TIMEOUT_SECONDS", "45"))
+AI_TRANSLATE_TIMEOUT_SECONDS = float(
+    os.environ.get("AI_TRANSLATE_TIMEOUT_SECONDS", "25")
+)
+AI_MAX_RETRIES = int(os.environ.get("AI_MAX_RETRIES", "1"))
+
 # PDF upload guardrails (OP-16). 10 MB / 20 pages is enough for typical
 # single-language restaurant menus; the upload endpoint returns 400 if the
 # file exceeds either cap.
@@ -358,6 +367,9 @@ PAYMENTS_ENABLED = _env_bool("PAYMENTS_ENABLED", default=False)
 # when the PaymentIntent is created. Production overrides this via env.
 PAYMENT_WEBHOOK_BASE_URL = os.environ.get(
     "PAYMENT_WEBHOOK_BASE_URL", "http://localhost:8000"
+)
+PAYMENT_HTTP_TIMEOUT_SECONDS = float(
+    os.environ.get("PAYMENT_HTTP_TIMEOUT_SECONDS", "15")
 )
 
 # ---------------------------------------------------------------------------

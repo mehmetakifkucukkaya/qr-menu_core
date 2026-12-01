@@ -72,6 +72,13 @@ class AnthropicParseError(AIProviderError):
     """Anthropic-specific parse failure."""
 
 
+def _is_timeout_error(exc: BaseException) -> bool:
+    """Detect timeout exceptions safely even when SDK modules are MagicMocks."""
+    if isinstance(exc, TimeoutError):
+        return True
+    return "timeout" in type(exc).__name__.lower()
+
+
 # ---------------------------------------------------------------------------
 # Orchestrator
 # ---------------------------------------------------------------------------
@@ -118,15 +125,24 @@ def _parse_with_openai(pdf_path: str) -> tuple[str, str, dict]:
     if not api_key:
         raise OpenAIParseError("OPENAI_API_KEY yapılandırılmamış.")
 
-    client = openai.OpenAI(api_key=api_key)
-
-    # Upload the PDF for vision. We use purpose='vision' so the file is
-    # eligible for inclusion in chat.completions messages. We delete it
-    # in the finally block regardless of success.
-    with open(pdf_path, "rb") as fh:
-        file_obj = client.files.create(file=fh, purpose="vision")
+    timeout = float(getattr(settings, "AI_PDF_TIMEOUT_SECONDS", 45.0))
+    max_retries = int(getattr(settings, "AI_MAX_RETRIES", 1))
+    client = None
+    file_obj = None
 
     try:
+        client = openai.OpenAI(
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+        # Upload the PDF for vision. We use purpose='vision' so the file is
+        # eligible for inclusion in chat.completions messages. We delete it
+        # in the finally block regardless of success.
+        with open(pdf_path, "rb") as fh:
+            file_obj = client.files.create(file=fh, purpose="vision")
+
         response = client.chat.completions.create(
             model=settings.OPENAI_DEFAULT_MODEL,
             messages=[
@@ -154,7 +170,10 @@ def _parse_with_openai(pdf_path: str) -> tuple[str, str, dict]:
             },
         )
 
-        content = response.choices[0].message.content or ""
+        choices = getattr(response, "choices", None) or []
+        if not choices:
+            raise OpenAIParseError("OpenAI yanıtında seçenek bulunamadı.")
+        content = choices[0].message.content or ""
         parsed = json.loads(content)
         if not isinstance(parsed, dict) or "categories" not in parsed:
             keys_repr = (
@@ -169,15 +188,20 @@ def _parse_with_openai(pdf_path: str) -> tuple[str, str, dict]:
     except OpenAIParseError:
         raise
     except Exception as exc:  # noqa: BLE001 — surface any SDK error as ours
+        if _is_timeout_error(exc):
+            raise OpenAIParseError(
+                f"OpenAI PDF ayrıştırma isteği zaman aşımına uğradı ({timeout:.0f}s): {exc}"
+            ) from exc
         raise OpenAIParseError(f"OpenAI call başarısız: {exc}") from exc
     finally:
         # Best-effort cleanup of the uploaded file. OpenAI retains vision
         # files for 30 days by default; explicit delete is cheaper than
         # waiting for GC.
-        try:
-            client.files.delete(file_obj.id)
-        except Exception:  # pragma: no cover — never block on cleanup
-            pass
+        if client is not None and file_obj is not None:
+            try:
+                client.files.delete(file_obj.id)
+            except Exception:  # pragma: no cover — never block on cleanup
+                pass
 
 
 # ---------------------------------------------------------------------------
@@ -191,12 +215,19 @@ def _parse_with_anthropic(pdf_path: str) -> tuple[str, str, dict]:
     if not api_key:
         raise AnthropicParseError("ANTHROPIC_API_KEY yapılandırılmamış.")
 
-    client = anthropic.Anthropic(api_key=api_key)
-
-    with open(pdf_path, "rb") as fh:
-        pdf_data = base64.standard_b64encode(fh.read()).decode("utf-8")
+    timeout = float(getattr(settings, "AI_PDF_TIMEOUT_SECONDS", 45.0))
+    max_retries = int(getattr(settings, "AI_MAX_RETRIES", 1))
 
     try:
+        client = anthropic.Anthropic(
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+        with open(pdf_path, "rb") as fh:
+            pdf_data = base64.standard_b64encode(fh.read()).decode("utf-8")
+
         response = client.messages.create(
             model=settings.ANTHROPIC_DEFAULT_MODEL,
             max_tokens=4096,
@@ -253,6 +284,10 @@ def _parse_with_anthropic(pdf_path: str) -> tuple[str, str, dict]:
     except AnthropicParseError:
         raise
     except Exception as exc:  # noqa: BLE001
+        if _is_timeout_error(exc):
+            raise AnthropicParseError(
+                f"Anthropic PDF ayrıştırma isteği zaman aşımına uğradı ({timeout:.0f}s): {exc}"
+            ) from exc
         raise AnthropicParseError(f"Anthropic call başarısız: {exc}") from exc
 
 

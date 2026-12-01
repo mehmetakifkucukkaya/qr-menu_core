@@ -529,16 +529,35 @@ def _dispatch_describe(*, system_prompt: str, user_message: str) -> tuple[str, s
 # ---------------------------------------------------------------------------
 # OpenAI implementations
 # ---------------------------------------------------------------------------
-def _translate_with_openai(
-    *, system_prompt: str, user_message: str
+def _is_timeout_error(exc: BaseException) -> bool:
+    """Detect timeout exceptions safely even when SDK modules are MagicMocks."""
+    if isinstance(exc, TimeoutError):
+        return True
+    return "timeout" in type(exc).__name__.lower()
+
+
+def _call_openai_json(
+    *,
+    system_prompt: str,
+    user_message: str,
+    schema_name: str,
+    schema: dict[str, Any],
+    required_key: str,
 ) -> tuple[str, str, dict]:
     openai = _get_openai()
     api_key = settings.OPENAI_API_KEY
     if not api_key:
         raise OpenAITranslateError("OPENAI_API_KEY yapılandırılmamış.")
 
-    client = openai.OpenAI(api_key=api_key)
+    timeout = float(getattr(settings, "AI_TRANSLATE_TIMEOUT_SECONDS", 25.0))
+    max_retries = int(getattr(settings, "AI_MAX_RETRIES", 1))
+
     try:
+        client = openai.OpenAI(
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
         response = client.chat.completions.create(
             model=settings.OPENAI_DEFAULT_MODEL,
             messages=[
@@ -548,63 +567,55 @@ def _translate_with_openai(
             response_format={
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "translation",
-                    "schema": TRANSLATION_OUTPUT_SCHEMA,
+                    "name": schema_name,
+                    "schema": schema,
                 },
             },
         )
-        content = response.choices[0].message.content or ""
+        choices = getattr(response, "choices", None) or []
+        if not choices:
+            raise OpenAITranslateError("OpenAI yanıtında seçenek bulunamadı.")
+        content = choices[0].message.content or ""
         parsed = json.loads(content)
     except OpenAITranslateError:
         raise
     except Exception as exc:  # noqa: BLE001
+        if _is_timeout_error(exc):
+            raise OpenAITranslateError(
+                f"OpenAI isteği zaman aşımına uğradı ({timeout:.0f}s): {exc}"
+            ) from exc
         raise OpenAITranslateError(f"OpenAI call başarısız: {exc}") from exc
 
-    if not isinstance(parsed, dict) or "translated" not in parsed:
+    if not isinstance(parsed, dict) or required_key not in parsed:
         raise OpenAITranslateError(
             "OpenAI yanıtı beklenen şemayla eşleşmiyor: "
             f"keys={list(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__}"
         )
     return ("openai", settings.OPENAI_DEFAULT_MODEL, parsed)
+
+
+def _translate_with_openai(
+    *, system_prompt: str, user_message: str
+) -> tuple[str, str, dict]:
+    return _call_openai_json(
+        system_prompt=system_prompt,
+        user_message=user_message,
+        schema_name="translation",
+        schema=TRANSLATION_OUTPUT_SCHEMA,
+        required_key="translated",
+    )
 
 
 def _describe_with_openai(
     *, system_prompt: str, user_message: str
 ) -> tuple[str, str, dict]:
-    openai = _get_openai()
-    api_key = settings.OPENAI_API_KEY
-    if not api_key:
-        raise OpenAITranslateError("OPENAI_API_KEY yapılandırılmamış.")
-
-    client = openai.OpenAI(api_key=api_key)
-    try:
-        response = client.chat.completions.create(
-            model=settings.OPENAI_DEFAULT_MODEL,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message},
-            ],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "description",
-                    "schema": DESCRIPTION_OUTPUT_SCHEMA,
-                },
-            },
-        )
-        content = response.choices[0].message.content or ""
-        parsed = json.loads(content)
-    except OpenAITranslateError:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        raise OpenAITranslateError(f"OpenAI call başarısız: {exc}") from exc
-
-    if not isinstance(parsed, dict) or "description" not in parsed:
-        raise OpenAITranslateError(
-            "OpenAI yanıtı beklenen şemayla eşleşmiyor: "
-            f"keys={list(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__}"
-        )
-    return ("openai", settings.OPENAI_DEFAULT_MODEL, parsed)
+    return _call_openai_json(
+        system_prompt=system_prompt,
+        user_message=user_message,
+        schema_name="description",
+        schema=DESCRIPTION_OUTPUT_SCHEMA,
+        required_key="description",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -620,16 +631,27 @@ def _strip_anthropic_fence(text: str) -> str:
     return text
 
 
-def _translate_with_anthropic(
-    *, system_prompt: str, user_message: str
+def _call_anthropic_json(
+    *,
+    system_prompt: str,
+    user_message: str,
+    schema: dict[str, Any],
+    required_key: str,
 ) -> tuple[str, str, dict]:
     anthropic = _get_anthropic()
     api_key = settings.ANTHROPIC_API_KEY
     if not api_key:
         raise AnthropicTranslateError("ANTHROPIC_API_KEY yapılandırılmamış.")
 
-    client = anthropic.Anthropic(api_key=api_key)
+    timeout = float(getattr(settings, "AI_TRANSLATE_TIMEOUT_SECONDS", 25.0))
+    max_retries = int(getattr(settings, "AI_MAX_RETRIES", 1))
+
     try:
+        client = anthropic.Anthropic(
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
         response = client.messages.create(
             model=settings.ANTHROPIC_DEFAULT_MODEL,
             max_tokens=1024,
@@ -640,7 +662,7 @@ def _translate_with_anthropic(
                     "content": (
                         f"{user_message}\n\nÇıktıyı SADECE aşağıdaki "
                         f"JSON schema'ya uygun olarak ver, başka metin "
-                        f"ekleme: {json.dumps(TRANSLATION_OUTPUT_SCHEMA)}"
+                        f"ekleme: {json.dumps(schema)}"
                     ),
                 }
             ],
@@ -653,57 +675,40 @@ def _translate_with_anthropic(
     except AnthropicTranslateError:
         raise
     except Exception as exc:  # noqa: BLE001
+        if _is_timeout_error(exc):
+            raise AnthropicTranslateError(
+                f"Anthropic isteği zaman aşımına uğradı ({timeout:.0f}s): {exc}"
+            ) from exc
         raise AnthropicTranslateError(f"Anthropic call başarısız: {exc}") from exc
 
-    if not isinstance(parsed, dict) or "translated" not in parsed:
+    if not isinstance(parsed, dict) or required_key not in parsed:
         raise AnthropicTranslateError(
             "Anthropic yanıtı beklenen şemayla eşleşmiyor: "
             f"keys={list(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__}"
         )
     return ("anthropic", settings.ANTHROPIC_DEFAULT_MODEL, parsed)
+
+
+def _translate_with_anthropic(
+    *, system_prompt: str, user_message: str
+) -> tuple[str, str, dict]:
+    return _call_anthropic_json(
+        system_prompt=system_prompt,
+        user_message=user_message,
+        schema=TRANSLATION_OUTPUT_SCHEMA,
+        required_key="translated",
+    )
 
 
 def _describe_with_anthropic(
     *, system_prompt: str, user_message: str
 ) -> tuple[str, str, dict]:
-    anthropic = _get_anthropic()
-    api_key = settings.ANTHROPIC_API_KEY
-    if not api_key:
-        raise AnthropicTranslateError("ANTHROPIC_API_KEY yapılandırılmamış.")
-
-    client = anthropic.Anthropic(api_key=api_key)
-    try:
-        response = client.messages.create(
-            model=settings.ANTHROPIC_DEFAULT_MODEL,
-            max_tokens=1024,
-            system=system_prompt,
-            messages=[
-                {
-                    "role": "user",
-                    "content": (
-                        f"{user_message}\n\nÇıktıyı SADECE aşağıdaki "
-                        f"JSON schema'ya uygun olarak ver, başka metin "
-                        f"ekleme: {json.dumps(DESCRIPTION_OUTPUT_SCHEMA)}"
-                    ),
-                }
-            ],
-        )
-        text = ""
-        for block in response.content:
-            text += getattr(block, "text", "") or ""
-        text = _strip_anthropic_fence(text)
-        parsed = json.loads(text)
-    except AnthropicTranslateError:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        raise AnthropicTranslateError(f"Anthropic call başarısız: {exc}") from exc
-
-    if not isinstance(parsed, dict) or "description" not in parsed:
-        raise AnthropicTranslateError(
-            "Anthropic yanıtı beklenen şemayla eşleşmiyor: "
-            f"keys={list(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__}"
-        )
-    return ("anthropic", settings.ANTHROPIC_DEFAULT_MODEL, parsed)
+    return _call_anthropic_json(
+        system_prompt=system_prompt,
+        user_message=user_message,
+        schema=DESCRIPTION_OUTPUT_SCHEMA,
+        required_key="description",
+    )
 
 
 # ---------------------------------------------------------------------------

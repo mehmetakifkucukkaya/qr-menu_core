@@ -287,3 +287,73 @@ def test_translation_memory_saved_after_ai_call(
     assert memory.target_locale == "en"
     assert memory.translated_text == "Turkish Coffee"
     assert memory.confidence == Decimal("0.94")
+
+
+# ---------------------------------------------------------------------------
+# Timeouts & retry caps
+# ---------------------------------------------------------------------------
+def test_translate_passes_timeout_and_max_retries_to_openai(
+    org_a, sample_translation_response
+):
+    fake_openai = _build_fake_openai(sample_translation_response)
+    stub = _stub_settings()
+    stub.AI_TRANSLATE_TIMEOUT_SECONDS = 18.0
+    stub.AI_MAX_RETRIES = 0
+
+    with patch_settings(stub), patch_get_openai(fake_openai):
+        services.translate_text(
+            text="Menemen",
+            source_locale="tr",
+            target_locale="en",
+            organization=org_a,
+        )
+
+    assert fake_openai.OpenAI.call_args.kwargs["timeout"] == 18.0
+    assert fake_openai.OpenAI.call_args.kwargs["max_retries"] == 0
+
+
+def test_translate_openai_timeout_falls_back_to_anthropic(
+    org_a, sample_translation_response
+):
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.chat.completions.create.side_effect = (
+        TimeoutError("openai timed out")
+    )
+    fake_anthropic = _build_fake_anthropic(sample_translation_response)
+
+    with (
+        patch_settings(_stub_settings(anthropic_key="sk-ant")),
+        patch_get_openai(broken_openai),
+        patch_get_anthropic(fake_anthropic),
+    ):
+        result = services.translate_text(
+            text="Börek",
+            source_locale="tr",
+            target_locale="en",
+            organization=org_a,
+        )
+
+    assert result["provider"] == "anthropic"
+    assert result["translated"] == "Turkish Coffee"
+    assert "timeout" in fake_anthropic.Anthropic.call_args.kwargs
+
+
+def test_translate_timeout_without_fallback_surfaces_timeout_message(org_a):
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.chat.completions.create.side_effect = (
+        TimeoutError("connect timed out")
+    )
+
+    with (
+        patch_settings(_stub_settings(anthropic_key="")),
+        patch_get_openai(broken_openai),
+    ):
+        with pytest.raises(services.AIProviderError) as exc_info:
+            services.translate_text(
+                text="Baklava",
+                source_locale="tr",
+                target_locale="en",
+                organization=org_a,
+            )
+
+    assert "zaman aşımına" in str(exc_info.value).lower()

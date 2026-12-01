@@ -226,6 +226,82 @@ def test_parsing_no_keys_configured(tmp_path, pdf_bytes):
     assert "openai" in msg or "yapılandırılmamış" in msg
 
 
+def test_parsing_passes_timeout_and_max_retries_to_sdks(
+    tmp_path, pdf_bytes, sample_openai_response
+):
+    """Explicit timeout and max_retries are forwarded to OpenAI and Anthropic clients."""
+    pdf_file = tmp_path / "menu.pdf"
+    pdf_file.write_bytes(pdf_bytes)
+
+    stub = _stub_settings(anthropic_key="sk-ant")
+    stub.AI_PDF_TIMEOUT_SECONDS = 33.0
+    stub.AI_MAX_RETRIES = 0
+
+    fake_openai = _fake_openai_module(sample_openai_response)
+    with patch_settings(stub), patch_get_openai(fake_openai):
+        services.parse_menu_pdf(str(pdf_file))
+    assert fake_openai.OpenAI.call_args.kwargs["timeout"] == 33.0
+    assert fake_openai.OpenAI.call_args.kwargs["max_retries"] == 0
+
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.files.create.side_effect = TimeoutError("slow")
+    fake_anthropic = _fake_anthropic_module(sample_openai_response)
+    with (
+        patch_settings(stub),
+        patch_get_openai(broken_openai),
+        patch_get_anthropic(fake_anthropic),
+    ):
+        services.parse_menu_pdf(str(pdf_file))
+    assert fake_anthropic.Anthropic.call_args.kwargs["timeout"] == 33.0
+    assert fake_anthropic.Anthropic.call_args.kwargs["max_retries"] == 0
+
+
+def test_parsing_openai_file_upload_timeout_falls_back_to_anthropic(
+    tmp_path, pdf_bytes, sample_openai_response
+):
+    """Timeout during OpenAI files.create falls back cleanly without files.delete."""
+    pdf_file = tmp_path / "menu.pdf"
+    pdf_file.write_bytes(pdf_bytes)
+
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.files.create.side_effect = TimeoutError(
+        "upload timed out"
+    )
+    fake_anthropic = _fake_anthropic_module(sample_openai_response)
+
+    with (
+        patch_settings(_stub_settings(anthropic_key="sk-ant")),
+        patch_get_openai(broken_openai),
+        patch_get_anthropic(fake_anthropic),
+    ):
+        provider, _model, parsed = services.parse_menu_pdf(str(pdf_file))
+
+    assert provider == "anthropic"
+    assert parsed == sample_openai_response
+    broken_openai.OpenAI.return_value.files.delete.assert_not_called()
+
+
+def test_parsing_timeout_without_fallback_raises_ai_provider_error(tmp_path, pdf_bytes):
+    """TimeoutError with no Anthropic key raises AIProviderError explaining the timeout."""
+    pdf_file = tmp_path / "menu.pdf"
+    pdf_file.write_bytes(pdf_bytes)
+
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.files.create.return_value = MagicMock(id="f")
+    broken_openai.OpenAI.return_value.chat.completions.create.side_effect = TimeoutError(
+        "read timed out"
+    )
+
+    with (
+        patch_settings(_stub_settings(anthropic_key="")),
+        patch_get_openai(broken_openai),
+    ):
+        with pytest.raises(services.AIProviderError) as exc_info:
+            services.parse_menu_pdf(str(pdf_file))
+
+    assert "zaman aşımına" in str(exc_info.value).lower()
+
+
 # ---------------------------------------------------------------------------
 # Local patching context helpers — keep the test bodies readable.
 # ---------------------------------------------------------------------------

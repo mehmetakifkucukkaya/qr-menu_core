@@ -312,3 +312,35 @@ def test_describe_bulk_respects_item_ids_filter(
     assert result["filter"]["item_ids"] == [items[0].id]
     assert len(result["results"]) == 1
     assert result["results"][0]["item_id"] == items[0].id
+
+
+def test_describe_passes_timeout_and_falls_back_on_timeout(
+    org_a, sample_description_response
+):
+    item = _seed_item(org_a, name="İskender")
+    stub = _stub_settings(anthropic_key="sk-ant")
+    stub.AI_TRANSLATE_TIMEOUT_SECONDS = 19.0
+    stub.AI_MAX_RETRIES = 0
+
+    broken_openai = MagicMock(name="openai")
+    broken_openai.OpenAI.return_value.chat.completions.create.side_effect = (
+        TimeoutError("timed out")
+    )
+    fake_anthropic = _build_fake_anthropic(sample_description_response)
+
+    with (
+        patch_settings(stub),
+        patch_get_openai(broken_openai),
+        patch_get_anthropic(fake_anthropic),
+    ):
+        result = services.describe_product(
+            menu_item=item,
+            locale="tr",
+            organization=org_a,
+        )
+
+    assert result["provider"] == "anthropic"
+    assert broken_openai.OpenAI.call_args.kwargs["timeout"] == 19.0
+    assert broken_openai.OpenAI.call_args.kwargs["max_retries"] == 0
+    assert fake_anthropic.Anthropic.call_args.kwargs["timeout"] == 19.0
+    assert fake_anthropic.Anthropic.call_args.kwargs["max_retries"] == 0
