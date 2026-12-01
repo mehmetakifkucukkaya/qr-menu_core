@@ -107,10 +107,11 @@ export async function fetchPublicSettings(
     baseUrl,
     internal,
     cookieHeader,
-    cache = "no-store",
+    cache,
     next,
     headers: extraHeaders,
   } = options;
+  const resolvedCache = cache ?? (next ? undefined : "no-store");
 
   const base = resolveBaseUrl({ baseUrl, internal });
   const url = `${base.replace(/\/$/, "")}/api/v1/public/settings/${encodeURIComponent(
@@ -129,13 +130,7 @@ export async function fetchPublicSettings(
     res = await fetch(url, {
       credentials: "include",
       headers,
-      cache,
-      // `next` is only meaningful when `cache` allows the data cache;
-      // Next 14 ignores it on `no-store`. We pass through verbatim so
-      // future call sites can opt into caching with one option flag.
-      // Cast via `unknown` to satisfy strict mode — Next 14's
-      // `RequestInit` overload doesn't list `next`, but it accepts it
-      // at runtime when `cache !== 'no-store'`.
+      ...(resolvedCache ? { cache: resolvedCache } : {}),
       ...(next ? { next } : {}),
     } as RequestInit & { next?: { revalidate?: number; tags?: string[] } });
   } catch (err) {

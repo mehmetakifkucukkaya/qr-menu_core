@@ -110,7 +110,11 @@ test.describe.serial("admin panel", () => {
     const sheet = page.getByRole("dialog", { name: productName });
     await expect(sheet).toBeVisible();
 
-    const panel = (await sheet.locator(":scope > div").first().boundingBox())!;
+    const panelLocator = sheet.locator(":scope > div").first();
+    await panelLocator.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
+    );
+    const panel = (await panelLocator.boundingBox())!;
     const close = (await sheet.getByRole("button", { name: "Kapat" }).boundingBox())!;
     const slack = 1.5; // the sheet may still be easing in
     expect(close.x, "close button inside the sheet (left edge)").toBeGreaterThanOrEqual(panel.x - slack);
