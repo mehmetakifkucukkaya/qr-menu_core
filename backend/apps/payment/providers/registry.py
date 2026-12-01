@@ -24,8 +24,7 @@ def get_provider_for_org(organization) -> object:
 
     * The tenant MUST have a ``PaymentSettings`` row (``is_enabled=True``).
     * The decrypted ``api_key`` is required for any provider call.
-    * ``IyzicoProvider`` raises ``NotImplementedError`` for every
-      operation today — V2 SaaS feature.
+    * Supports ``stripe`` and ``iyzico``.
 
     Raises ``ValidationError`` with ``code='payment.not_configured'`` when
     the tenant has no live settings.

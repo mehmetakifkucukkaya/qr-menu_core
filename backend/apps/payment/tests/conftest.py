@@ -43,6 +43,29 @@ def stripe_event(event_id: str, event_type: str, **object_fields) -> bytes:
     ).encode("utf-8")
 
 
+def iyzico_v3_signature(payload_dict: dict, secret: str = WEBHOOK_SECRET) -> str:
+    """Compute a genuine iyzico ``X-IYZ-SIGNATURE-V3`` HMAC-SHA256 hex digest."""
+    event_type = str(payload_dict.get("iyziEventType") or "")
+    status_str = str(payload_dict.get("status") or "")
+    conv_id = str(payload_dict.get("paymentConversationId") or "")
+    token = str(payload_dict.get("token") or "")
+    if token:
+        key_string = (
+            f"{secret}{event_type}{payload_dict.get('iyziPaymentId') or ''}"
+            f"{token}{conv_id}{status_str}"
+        )
+    else:
+        key_string = (
+            f"{secret}{event_type}{payload_dict.get('paymentId') or ''}"
+            f"{conv_id}{status_str}"
+        )
+    return hmac.new(
+        secret.encode("utf-8"),
+        key_string.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 @pytest.fixture(autouse=True)
 def _clear_throttle_cache():
     """DRF anon-throttle cache can leak between tests — clear it."""

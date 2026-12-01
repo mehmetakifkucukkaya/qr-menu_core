@@ -18,7 +18,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
@@ -175,8 +175,12 @@ class OrderPaymentStatusPublicView(APIView):
         return Response(PaymentStatusPublicSerializer(payment).data)
 
 
-#: Providers that can receive webhooks today (iyzico is a V2 placeholder).
-WEBHOOK_PROVIDERS = frozenset({"stripe"})
+#: Providers that can receive webhooks today.
+WEBHOOK_PROVIDERS = frozenset({"stripe", "iyzico"})
+WEBHOOK_SIGNATURE_HEADERS = {
+    "stripe": "Stripe-Signature",
+    "iyzico": "X-IYZ-SIGNATURE-V3",
+}
 
 
 @api_view(["POST"])
@@ -199,7 +203,7 @@ def stripe_webhook_view(request, provider_name: str = "stripe"):
             {"detail": "Bilinmeyen ödeme sağlayıcısı.", "code": "payment.unknown_provider"},
             status=status.HTTP_404_NOT_FOUND,
         )
-    sig_header = request.headers.get("Stripe-Signature", "")
+    sig_header = request.headers.get(WEBHOOK_SIGNATURE_HEADERS[provider_name], "")
     try:
         result = handle_webhook_event(
             provider_name=provider_name,
@@ -449,7 +453,8 @@ class PaymentWebhookEventDebugView(APIView):
             "id", flat=True
         )
         events = WebhookEvent.objects.filter(
-            provider_event_id__startswith="evt_"
+            Q(provider_event_id__startswith="evt_")
+            | Q(provider_event_id__startswith="iyz_")
         ).order_by("-received_at")[:50]
         from .serializers import WebhookEventSerializer
         return Response({"results": WebhookEventSerializer(events, many=True).data})

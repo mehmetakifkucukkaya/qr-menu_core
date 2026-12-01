@@ -1,9 +1,7 @@
 """Payment provider implementations — D-026 (Sprint 11A).
 
-* ``StripeProvider`` — full implementation; primary for V1.
-* ``IyzicoProvider`` — V2 SaaS placeholder; raises ``NotImplementedError``
-  on every operation. Kept so the provider registry has a stable lookup
-  table today, and so the Sprint 13+ iyzico work has a clear seam.
+* ``StripeProvider`` — full implementation; primary for international.
+* ``IyzicoProvider`` — real REST API v2/v3 implementation for Türkiye.
 """
 
 from .base import (

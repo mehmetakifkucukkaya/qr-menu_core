@@ -16,7 +16,12 @@ from apps.orders.models import OrderStatus
 from apps.payment import services
 from apps.payment.models import OrderPayment, RefundRecord, WebhookEvent
 from apps.payment.services import create_payment_for_order
-from apps.payment.tests.conftest import WEBHOOK_SECRET, stripe_event, stripe_signature
+from apps.payment.tests.conftest import (
+    WEBHOOK_SECRET,
+    iyzico_v3_signature,
+    stripe_event,
+    stripe_signature,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -143,14 +148,21 @@ def test_repeated_webhooks_with_no_settings_never_500(db):
         assert res.status_code == 200, res.content
 
 
-# --- root cause 4: IyzicoProvider constructor ---------------------------------
+# --- root cause 4: IyzicoProvider HTTP & webhook error handling -------------
 
 
-def test_iyzico_tenant_gets_a_clean_502_not_a_server_error(
-    mock_stripe_api, make_payment_settings, organization_a, make_order
+def test_iyzico_tenant_gets_a_clean_502_on_upstream_timeout(
+    monkeypatch, make_payment_settings, organization_a, make_order
 ):
+    import httpx
+
     make_payment_settings(organization_a, provider_name="iyzico")
     order = make_order(organization_a)
+
+    def _timeout(*a, **kw):
+        raise httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr(httpx, "post", _timeout)
 
     res = APIClient().post(
         f"/api/v1/payment/public/orders/{order.order_number}/pay/", data={}, format="json"
@@ -160,9 +172,11 @@ def test_iyzico_tenant_gets_a_clean_502_not_a_server_error(
     assert res.json()["code"] == "payment.provider_unavailable"
 
 
-def test_iyzico_refund_is_a_502_not_a_500(
-    make_payment_settings, organization_a, make_order, user_a
+def test_iyzico_refund_is_a_502_on_upstream_timeout(
+    monkeypatch, make_payment_settings, organization_a, make_order, user_a
 ):
+    import httpx
+
     make_payment_settings(organization_a, provider_name="iyzico")
     order = make_order(organization_a)
     OrderPayment.objects.create(
@@ -174,6 +188,11 @@ def test_iyzico_refund_is_a_502_not_a_500(
         amount=order.total_amount,
         currency="TRY",
     )
+
+    def _timeout(*a, **kw):
+        raise httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr(httpx, "post", _timeout)
     client = APIClient()
     client.force_authenticate(user=user_a)
 
@@ -185,6 +204,98 @@ def test_iyzico_refund_is_a_502_not_a_500(
 
     assert res.status_code == 502
     assert res.json()["code"] == "payment.provider_unavailable"
+
+
+def test_iyzico_signed_webhook_confirms_order(
+    make_payment_settings, organization_a, make_order
+):
+    import json
+
+    make_payment_settings(
+        organization_a,
+        provider_name="iyzico",
+        api_key="iyz_api_key",
+        webhook_secret=WEBHOOK_SECRET,
+    )
+    order = make_order(organization_a)
+    payment = OrderPayment.objects.create(
+        order=order,
+        organization=organization_a,
+        provider_name="iyzico",
+        provider_payment_id="cf-tok-123",
+        provider_payment_status="requires_action",
+        amount=order.total_amount,
+        currency="TRY",
+    )
+
+    payload_dict = {
+        "iyziEventType": "CHECKOUT_FORM_AUTH",
+        "iyziEventTime": 1700000123,
+        "iyziPaymentId": "889900",
+        "token": "cf-tok-123",
+        "paymentConversationId": order.order_number,
+        "status": "SUCCESS",
+    }
+    body = json.dumps(payload_dict).encode("utf-8")
+    sig = iyzico_v3_signature(payload_dict, WEBHOOK_SECRET)
+
+    client = APIClient()
+    res = client.post(
+        "/api/v1/payment/webhooks/iyzico/",
+        data=body,
+        content_type="application/json",
+        HTTP_X_IYZ_SIGNATURE_V3=sig,
+    )
+    assert res.status_code == 200, res.content
+    assert res.json()["processed"] is True
+
+    order.refresh_from_db()
+    payment.refresh_from_db()
+    assert order.status == OrderStatus.CONFIRMED
+    assert payment.provider_payment_status == "succeeded"
+    assert AuditEvent.objects.filter(
+        organization=organization_a, action="order_paid"
+    ).count() == 1
+
+    # Duplicate delivery is idempotent
+    dup = client.post(
+        "/api/v1/payment/webhooks/iyzico/",
+        data=body,
+        content_type="application/json",
+        HTTP_X_IYZ_SIGNATURE_V3=sig,
+    )
+    assert dup.status_code == 200
+    assert AuditEvent.objects.filter(
+        organization=organization_a, action="order_paid"
+    ).count() == 1
+
+
+def test_iyzico_invalid_webhook_signature_returns_401(
+    make_payment_settings, organization_a
+):
+    import json
+
+    make_payment_settings(
+        organization_a,
+        provider_name="iyzico",
+        api_key="iyz_api_key",
+        webhook_secret=WEBHOOK_SECRET,
+    )
+    payload_dict = {
+        "iyziEventType": "CHECKOUT_FORM_AUTH",
+        "iyziEventTime": 1700000123,
+        "iyziPaymentId": "889900",
+        "token": "cf-tok-123",
+        "paymentConversationId": "ORD-1",
+        "status": "SUCCESS",
+    }
+    res = APIClient().post(
+        "/api/v1/payment/webhooks/iyzico/",
+        data=json.dumps(payload_dict).encode("utf-8"),
+        content_type="application/json",
+        HTTP_X_IYZ_SIGNATURE_V3="deadbeef",
+    )
+    assert res.status_code == 401
 
 
 # --- refunds and reconciliation write audit rows with the real signature -----
