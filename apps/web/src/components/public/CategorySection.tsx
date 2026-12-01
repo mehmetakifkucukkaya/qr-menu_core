@@ -1,9 +1,11 @@
 import { SmartImage } from "@/components/ui/SmartImage";
-import type { PublicMenuCategory, PublicMenuItem } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuCategory, PublicMenuItem } from "@/types/menu";
 import { ItemCard } from "./ItemCard";
 
 interface CategorySectionProps {
   category: PublicMenuCategory;
+  locale?: LocaleCode;
   onItemSelect?: (item: PublicMenuItem) => void;
   allergenNames?: Record<string, string>;
 }
@@ -20,10 +22,12 @@ interface CategorySectionProps {
  */
 export function CategorySection({
   category,
+  locale = "tr",
   onItemSelect,
   allergenNames,
 }: CategorySectionProps) {
   if (category.items.length === 0) return null;
+  const copy = getPublicCopy(locale);
 
   return (
     <section
@@ -57,7 +61,7 @@ export function CategorySection({
           ) : null}
         </div>
         <span className="shrink-0 pb-1 text-xs font-medium text-outline">
-          {category.items.length} ürün
+          {copy.itemCount(category.items.length)}
         </span>
       </header>
       <ul className="space-y-3">
@@ -66,6 +70,7 @@ export function CategorySection({
             <ItemCard
               item={item}
               category={category}
+              locale={locale}
               onSelect={onItemSelect}
               allergenNames={allergenNames}
             />

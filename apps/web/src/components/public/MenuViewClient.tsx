@@ -11,6 +11,7 @@ import { resolveCurrency } from "@/lib/currency";
 import { trackEvent } from "@/lib/events";
 import { FeatureFlagProvider, useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
+import { getPublicCopy } from "@/lib/public-i18n";
 import type {
   LocaleCode,
   PublicMenuAllergen,
@@ -227,6 +228,7 @@ function MenuContent({
   onItemSelect,
   onItemClose,
 }: MenuContentProps) {
+  const copy = getPublicCopy(locale);
   const cartEnabled = useFeatureFlag("cart_enabled");
   const ordersEnabled = useFeatureFlag("orders_enabled");
   const openDrawer = useCartStore((s) => s.openDrawer);
@@ -246,13 +248,13 @@ function MenuContent({
 
   return (
     <>
-      <CategoryNav categories={categories} activeSlug={activeSlug} />
+      <CategoryNav categories={categories} activeSlug={activeSlug} locale={locale} />
 
       <div className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:pb-16 lg:pt-7">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
           {/* ── LEFT RAIL: desktop-only category list ── */}
           <aside className="hidden lg:sticky lg:top-[calc(var(--header-h)+1.25rem)] lg:col-span-3 lg:block">
-            <CategoryRail categories={categories} activeSlug={activeSlug} />
+            <CategoryRail categories={categories} activeSlug={activeSlug} locale={locale} />
           </aside>
 
           {/* ── MAIN FEED ── */}
@@ -266,6 +268,7 @@ function MenuContent({
               <CategorySection
                 key={category.id}
                 category={category}
+                locale={locale}
                 onItemSelect={onItemSelect}
                 allergenNames={allergenNames}
               />
@@ -277,6 +280,7 @@ function MenuContent({
             <aside className="hidden lg:sticky lg:top-[calc(var(--header-h)+1.25rem)] lg:col-span-3 lg:block">
               <CartRail
                 currency={currency}
+                locale={locale}
                 catalogLookup={catalogLookup}
                 ordersEnabled={ordersEnabled}
                 onOpenDrawer={openDrawer}
@@ -286,7 +290,7 @@ function MenuContent({
         </div>
       </div>
 
-      <BottomDock business={business} cta={cta} currency={currency} />
+      <BottomDock business={business} cta={cta} currency={currency} locale={locale} />
 
       <ItemDetailDrawer
         item={activeItem}
@@ -300,6 +304,7 @@ function MenuContent({
         <CartDrawer
           businessSlug={businessSlug}
           currency={currency}
+          locale={locale}
           catalogLookup={catalogLookup}
           customerProfile={customerProfile}
           customerLoyalty={customerLoyalty}
@@ -315,18 +320,21 @@ function MenuContent({
 function CategoryRail({
   categories,
   activeSlug,
+  locale,
 }: {
   categories: PublicMenuCategory[];
   activeSlug: string | null;
+  locale: LocaleCode;
 }) {
+  const copy = getPublicCopy(locale);
   if (categories.length === 0) return null;
   return (
     <nav
-      aria-label="Menü bölümleri"
+      aria-label={copy.menuSections}
       className="rounded-2xl bg-surface p-2.5 shadow-card ring-1 ring-border/60"
     >
       <p className="px-3 pb-2 pt-1.5 text-xs font-semibold tracking-wide text-outline">
-        Menü bölümleri
+        {copy.menuSections}
       </p>
       <ul className="flex flex-col gap-0.5">
         {categories.map((cat) => {
@@ -365,15 +373,18 @@ function CategoryRail({
 
 function CartRail({
   currency,
+  locale,
   catalogLookup,
   ordersEnabled,
   onOpenDrawer,
 }: {
   currency: string;
+  locale: LocaleCode;
   catalogLookup: Record<number, PublicMenuItem>;
   ordersEnabled: boolean;
   onOpenDrawer: () => void;
 }) {
+  const copy = getPublicCopy(locale);
   const items = useCartStore((s) => s.items);
   const total = useCartStore((s) => s.totalAmount());
   const count = useCartStore((s) => s.totalItems());
@@ -391,17 +402,17 @@ function CartRail({
           id="cart-rail-title"
           className="font-heading text-lg font-semibold text-text"
         >
-          Adisyon Özeti
+          {copy.orderSummary}
         </h3>
         <span className="rounded-pill bg-surface-low px-2.5 py-1 text-xs font-semibold tabular-nums text-muted">
-          {count} ürün
+          {copy.itemCount(count)}
         </span>
       </div>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-low px-4 py-6 text-center">
           <ShoppingBag className="h-6 w-6 text-outline" aria-hidden />
-          <p className="text-sm text-muted">Henüz sepete ürün eklemediniz.</p>
+          <p className="text-sm text-muted">{copy.emptyCart}</p>
         </div>
       ) : (
         <ul className="-mx-1 flex max-h-72 flex-col gap-1 overflow-y-auto px-1">
@@ -440,7 +451,7 @@ function CartRail({
       )}
 
       <div className="flex items-baseline justify-between border-t border-border pt-4">
-        <span className="text-sm font-medium text-muted">Toplam</span>
+        <span className="text-sm font-medium text-muted">{copy.total}</span>
         <span className="font-heading text-2xl font-semibold tabular-nums text-primary">
           {fmt(total)}
         </span>
@@ -454,7 +465,7 @@ function CartRail({
           onClick={onOpenDrawer}
           disabled={count === 0}
         >
-          Sepete Git
+          {copy.goToCart}
         </Button>
       ) : null}
     </section>

@@ -3,12 +3,14 @@
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 
-import type { PublicMenuCategory } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuCategory } from "@/types/menu";
 
 interface CategoryNavProps {
   categories: PublicMenuCategory[];
   /** Slug of the section the reader is on (from `useCategorySpy`). */
   activeSlug: string | null;
+  locale?: LocaleCode;
 }
 
 /**
@@ -24,7 +26,12 @@ interface CategoryNavProps {
  *
  * Hidden from `lg`: the desktop layout has the category rail instead.
  */
-export function CategoryNav({ categories, activeSlug }: CategoryNavProps) {
+export function CategoryNav({
+  categories,
+  activeSlug,
+  locale = "tr",
+}: CategoryNavProps) {
+  const copy = getPublicCopy(locale);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   // Keep the active chip centred inside the scroller. Scrolling the scroller
@@ -44,7 +51,7 @@ export function CategoryNav({ categories, activeSlug }: CategoryNavProps) {
 
   return (
     <nav
-      aria-label="Kategoriler"
+      aria-label={copy.categories}
       data-category-nav
       className="glass sticky top-[var(--header-h)] z-nav border-b border-border/70 lg:hidden"
     >

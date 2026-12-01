@@ -4,6 +4,7 @@ import { MapPin, UtensilsCrossed } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { mediaSrc } from "@/lib/media-url";
 import type {
+  LocaleCode,
   PublicMenuBusiness,
   PublicMenuCta,
 } from "@/types/menu";
@@ -13,6 +14,7 @@ import { ContactActions } from "./ContactActions";
 interface PremiumHeroProps {
   business: PublicMenuBusiness;
   cta: PublicMenuCta;
+  locale?: LocaleCode;
   /** Name of the menu being shown (a venue can publish several). */
   menuName?: string | null;
 }
@@ -40,7 +42,12 @@ interface PremiumHeroProps {
  * the whole menu (hero, chips, item cards, prices, buttons, cart) shares the
  * tenant's palette.
  */
-export function PremiumHero({ business, cta, menuName }: PremiumHeroProps) {
+export function PremiumHero({
+  business,
+  cta,
+  locale = "tr",
+  menuName,
+}: PremiumHeroProps) {
   const hasRealCover =
     Boolean(business.cover_image) && !business.cover_image!.startsWith("data:");
 
@@ -137,6 +144,7 @@ export function PremiumHero({ business, cta, menuName }: PremiumHeroProps) {
               variant="tiles"
               business={business}
               cta={cta}
+              locale={locale}
               className="mt-6 sm:max-w-xl lg:mt-1 lg:max-w-none"
             />
           </div>

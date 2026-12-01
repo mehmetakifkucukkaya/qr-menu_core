@@ -25,9 +25,12 @@ import {
   useCustomerStore,
 } from "@/lib/customer-store";
 import { useFeatureFlag } from "@/lib/feature-flags";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode } from "@/types/menu";
 import { LoyaltyBadge } from "@/app/(public)/account/_components/LoyaltyBadge";
 
 interface AccountHeaderChipProps {
+  locale?: LocaleCode;
   /** Fallback when the store hasn't been hydrated yet (server-render
    *  branch — page passing initial server-fetched profile). */
   initialProfile?: {
@@ -40,9 +43,11 @@ interface AccountHeaderChipProps {
 }
 
 export function AccountHeaderChip({
+  locale = "tr",
   initialProfile,
   initialLoyaltyBalance,
 }: AccountHeaderChipProps) {
+  const copy = getPublicCopy(locale);
   const storeProfile = useCustomerProfile();
   const loyalty = useCustomerStore((s) => s.loyalty);
   const loaded = useCustomerStore((s) => s.loaded);
@@ -77,11 +82,11 @@ export function AccountHeaderChip({
       <Link
         href="/account/login"
         prefetch={false}
-        aria-label="Hesabınıza giriş yapın"
+        aria-label={copy.signInAria}
         className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-surface/90 px-3.5 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface"
       >
         <LogIn className="h-4 w-4" aria-hidden />
-        <span>Giriş Yap</span>
+        <span>{copy.signIn}</span>
       </Link>
     );
   }
@@ -103,7 +108,7 @@ export function AccountHeaderChip({
         <Link
           href="/account/loyalty"
           prefetch={false}
-          aria-label={`Sadakat puanım: ${loyaltyBalance}`}
+          aria-label={copy.loyaltyPointsAria(loyaltyBalance)}
           className="hidden sm:inline-flex"
         >
           <LoyaltyBadge points={loyaltyBalance} size="sm" />
@@ -113,11 +118,11 @@ export function AccountHeaderChip({
         <Link
           href="/account"
           prefetch={false}
-          aria-label={`Hesabım — ${profile.email}`}
+          aria-label={`${copy.myAccount} — ${profile.email}`}
           className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-surface/90 px-3.5 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface"
         >
           <User className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Hesabım</span>
+          <span className="hidden sm:inline">{copy.myAccount}</span>
         </Link>
       ) : null}
       {/* When the store is still cold we still render the chip from

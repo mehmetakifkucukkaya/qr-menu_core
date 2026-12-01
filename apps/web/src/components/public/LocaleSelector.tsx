@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { ChevronDown, Globe } from "lucide-react";
 import type { LocaleCode } from "@/types/menu";
 import { trackEvent } from "@/lib/events";
+import { getPublicCopy } from "@/lib/public-i18n";
 
 interface LocaleSelectorProps {
   current: LocaleCode;
@@ -36,6 +37,8 @@ export function LocaleSelector({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+
+  const copy = getPublicCopy(current);
 
   const handleChange = (next: LocaleCode) => {
     if (next === current) return;
@@ -74,7 +77,7 @@ export function LocaleSelector({
         value={current}
         onChange={(e) => handleChange(e.target.value as LocaleCode)}
         disabled={isPending}
-        aria-label="Dil seçimi"
+        aria-label={copy.selectLanguage}
         className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-pill opacity-0"
       >
         {supported.map((code) => (

@@ -9,7 +9,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { useCartStore } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
-import type { PublicMenuItem } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuItem } from "@/types/menu";
 import { CartLineNote } from "./CartLineNote";
 import { CheckoutForm } from "./CheckoutForm";
 
@@ -19,6 +20,7 @@ interface CartDrawerProps {
   businessSlug: string;
   /** Locale for price formatting consistency. */
   currency: string;
+  locale?: LocaleCode;
   /** Map of menuItemId → item (for image fallback + currency/price sanity). */
   catalogLookup?: Record<number, PublicMenuItem>;
   /** Sprint 10B — current customer profile (cookie-backed). */
@@ -62,11 +64,13 @@ interface CartDrawerProps {
 export function CartDrawer({
   businessSlug,
   currency,
+  locale = "tr",
   catalogLookup,
   customerProfile,
   customerLoyalty,
   ordersEnabled = true,
 }: CartDrawerProps) {
+  const copy = getPublicCopy(locale);
   const isOpen = useCartStore((s) => s.isOpen);
   const closeDrawer = useCartStore((s) => s.closeDrawer);
   const items = useCartStore((s) => s.items);
@@ -86,16 +90,16 @@ export function CartDrawer({
         open={isOpen}
         onClose={closeDrawer}
         variant="drawer"
-        title="Sepetim"
+        title={copy.myCart}
         headerExtra={
-          itemCount > 0 ? <Badge tone="primary">{itemCount} ürün</Badge> : null
+          itemCount > 0 ? <Badge tone="primary">{copy.itemCount(itemCount)}</Badge> : null
         }
         bodyClassName="px-5 py-1"
         footer={
           items.length > 0 ? (
             <div className="space-y-3.5">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-muted">Toplam</span>
+                <span className="text-sm font-medium text-muted">{copy.total}</span>
                 <span className="font-heading text-2xl font-semibold tabular-nums text-primary">
                   {formatPrice(totalAmount.toFixed(2), cur)}
                 </span>
@@ -110,7 +114,7 @@ export function CartDrawer({
                   onClick={() => setCheckoutOpen(true)}
                   leadingIcon={<Receipt className="h-[1.125rem] w-[1.125rem]" aria-hidden />}
                 >
-                  Sipariş Ver
+                  {copy.placeOrder}
                 </Button>
               ) : (
                 <p
@@ -118,7 +122,7 @@ export function CartDrawer({
                   className="flex items-center justify-center gap-2 rounded-xl bg-surface-low px-4 py-3 text-sm text-muted"
                 >
                   <Info className="h-4 w-4 shrink-0" aria-hidden />
-                  Sipariş verme bu pakete dahil değil.
+                  {copy.ordersDisabled}
                 </p>
               )}
             </div>
@@ -126,7 +130,7 @@ export function CartDrawer({
         }
       >
         {items.length === 0 ? (
-          <EmptyCart />
+          <EmptyCart locale={locale} />
         ) : (
           <ul className="divide-y divide-border">
             {items.map((item) => {
@@ -168,7 +172,7 @@ export function CartDrawer({
                           onClick={() =>
                             updateQuantity(item.menuItemId, item.quantity - 1)
                           }
-                          aria-label="Azalt"
+                          aria-label={copy.decrease}
                           className="flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
                         >
                           <Minus className="h-4 w-4" aria-hidden />
@@ -184,7 +188,7 @@ export function CartDrawer({
                           onClick={() =>
                             updateQuantity(item.menuItemId, item.quantity + 1)
                           }
-                          aria-label="Arttır"
+                          aria-label={copy.increase}
                           className="flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
                         >
                           <Plus className="h-4 w-4" aria-hidden />
@@ -193,11 +197,11 @@ export function CartDrawer({
                       <button
                         type="button"
                         onClick={() => remove(item.menuItemId)}
-                        aria-label={`${item.name} sepetten çıkar`}
+                        aria-label={copy.removeFromCartAria(item.name)}
                         className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted transition hover:bg-danger-soft hover:text-danger"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
-                        Çıkar
+                        {copy.removeFromCart}
                       </button>
                     </div>
                   </div>
@@ -220,7 +224,8 @@ export function CartDrawer({
   );
 }
 
-function EmptyCart() {
+function EmptyCart({ locale }: { locale: LocaleCode }) {
+  const copy = getPublicCopy(locale);
   return (
     <div
       role="status"
@@ -230,11 +235,10 @@ function EmptyCart() {
         <ShoppingBag className="h-8 w-8" aria-hidden />
       </div>
       <p className="font-heading text-lg font-semibold text-text">
-        Sepetiniz boş
+        {copy.emptyCartTitle}
       </p>
       <p className="mt-1.5 max-w-[18rem] text-sm text-muted">
-        Menüden beğendiğiniz ürünleri ekleyin, &ldquo;Sipariş Ver&rdquo; ile
-        tamamlayalım.
+        {copy.emptyCartHint}
       </p>
     </div>
   );

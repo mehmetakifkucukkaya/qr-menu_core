@@ -5,11 +5,13 @@ import { Instagram, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { trackEvent } from "@/lib/events";
-import type { PublicMenuBusiness, PublicMenuCta } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuBusiness, PublicMenuCta } from "@/types/menu";
 
 interface ContactActionsProps {
   business: Pick<PublicMenuBusiness, "phone" | "address" | "google_maps_url">;
   cta: PublicMenuCta;
+  locale?: LocaleCode;
   /**
    * tiles — equal-width labelled tiles under the hero title
    * icons — compact round buttons for the bottom dock
@@ -40,7 +42,9 @@ function buildActions(
   business: ContactActionsProps["business"],
   cta: PublicMenuCta,
   iconClass: string,
+  locale: LocaleCode = "tr",
 ): Action[] {
+  const copy = getPublicCopy(locale);
   const actions: Action[] = [];
 
   const address = business.address?.trim();
@@ -48,7 +52,7 @@ function buildActions(
   if (mapsUrl || address) {
     actions.push({
       key: "directions",
-      label: "Yol tarifi",
+      label: copy.directions,
       href:
         mapsUrl ||
         `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address!)}`,
@@ -61,7 +65,7 @@ function buildActions(
   if (phone) {
     actions.push({
       key: "call",
-      label: "Ara",
+      label: copy.call,
       href: `tel:${phone.replace(/\s+/g, "")}`,
       external: false,
       icon: <Phone className={iconClass} aria-hidden />,
@@ -113,6 +117,7 @@ export function hasDockContact(
 export function ContactActions({
   business,
   cta,
+  locale = "tr",
   variant,
   className,
 }: ContactActionsProps) {
@@ -120,6 +125,7 @@ export function ContactActions({
     business,
     cta,
     variant === "tiles" ? "h-5 w-5" : "h-[1.35rem] w-[1.35rem]",
+    locale,
   );
   if (actions.length === 0) return null;
 

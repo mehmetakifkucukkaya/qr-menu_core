@@ -23,6 +23,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { useCartStore } from "@/lib/cart-store";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
+import { getPublicCopy } from "@/lib/public-i18n";
 import type {
   LocaleCode,
   PublicMenuAllergen,
@@ -66,6 +67,7 @@ export function ItemDetailDrawer({
   locale,
   onClose,
 }: ItemDetailDrawerProps) {
+  const copy = getPublicCopy(locale);
   const cartEnabled = useFeatureFlag("cart_enabled");
   const cartItem = useCartStore((s) =>
     item ? s.items.find((i) => i.menuItemId === item.id) : undefined,
@@ -74,7 +76,11 @@ export function ItemDetailDrawer({
   const updateQuantity = useCartStore((s) => s.updateQuantity);
 
   if (!item) {
-    return <Sheet open={false} onClose={onClose} ariaLabel="Ürün detayı">{null}</Sheet>;
+    return (
+      <Sheet open={false} onClose={onClose} ariaLabel={copy.itemDetails}>
+        {null}
+      </Sheet>
+    );
   }
 
   // Resolve allergen / tag metadata from the global lists (they arrive
@@ -148,12 +154,12 @@ export function ItemDetailDrawer({
             cartItem ? (
               <div
                 role="group"
-                aria-label={`${item.name} adedi`}
+                aria-label={copy.itemQuantity(item.name)}
                 className="flex h-12 items-center rounded-pill bg-surface-low ring-1 ring-border-strong"
               >
                 <button
                   type="button"
-                  aria-label="Azalt"
+                  aria-label={copy.decrease}
                   onClick={() => updateQuantity(item.id, cartItem.quantity - 1)}
                   className="flex h-12 w-12 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
                 >
@@ -167,7 +173,7 @@ export function ItemDetailDrawer({
                 </span>
                 <button
                   type="button"
-                  aria-label="Arttır"
+                  aria-label={copy.increase}
                   onClick={() => updateQuantity(item.id, cartItem.quantity + 1)}
                   className="flex h-12 w-12 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
                 >
@@ -180,7 +186,7 @@ export function ItemDetailDrawer({
                 onClick={handleAdd}
                 leadingIcon={<ShoppingBag className="h-[1.125rem] w-[1.125rem]" aria-hidden />}
               >
-                Sepete Ekle
+                {copy.addToCart}
               </Button>
             )
           ) : null}
@@ -202,21 +208,21 @@ export function ItemDetailDrawer({
             <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
               {item.is_featured ? (
                 <Badge tone="primary" icon={<Star className="h-3 w-3" aria-hidden />}>
-                  İmza
+                  {copy.badgeFeatured}
                 </Badge>
               ) : null}
               {item.is_popular ? (
                 <Badge tone="warm" icon={<Flame className="h-3 w-3" aria-hidden />}>
-                  Popüler
+                  {copy.badgePopular}
                 </Badge>
               ) : null}
               {item.is_new ? (
                 <Badge tone="success" icon={<Sparkles className="h-3 w-3" aria-hidden />}>
-                  Yeni
+                  {copy.badgeNew}
                 </Badge>
               ) : null}
               {showFallbackNote ? (
-                <Badge tone="neutral">Bu dilde çeviri yok</Badge>
+                <Badge tone="neutral">{copy.noTranslation}</Badge>
               ) : null}
             </div>
           ) : null}
@@ -237,12 +243,12 @@ export function ItemDetailDrawer({
               {item.description}
             </p>
           ) : (
-            <p className="text-sm italic text-outline">Açıklama bulunmuyor.</p>
+            <p className="text-sm italic text-outline">{copy.noDescription}</p>
           )}
         </div>
 
         {hasFacts ? (
-          <ul className="flex flex-wrap gap-2" aria-label="Ürün bilgileri">
+          <ul className="flex flex-wrap gap-2" aria-label={copy.itemFacts}>
             {hasCalories ? (
               <Fact icon={<Flame className="h-4 w-4" aria-hidden />}>
                 {item.calories} kcal
@@ -255,12 +261,12 @@ export function ItemDetailDrawer({
             ) : null}
             {showHalal && item.is_halal === true ? (
               <Fact tone="success" icon={<Beef className="h-4 w-4" aria-hidden />}>
-                Helal
+                {copy.halal}
               </Fact>
             ) : null}
             {showHalal && item.is_halal === false ? (
               <Fact tone="danger" icon={<Beef className="h-4 w-4" aria-hidden />}>
-                Helal değil
+                {copy.notHalal}
               </Fact>
             ) : null}
           </ul>
@@ -270,9 +276,9 @@ export function ItemDetailDrawer({
           <Callout
             tone="warning"
             icon={<Wine className="h-5 w-5" aria-hidden />}
-            label="Alkol uyarısı"
+            label={copy.alcoholWarning}
           >
-            <p className="font-semibold">Alkol içerir</p>
+            <p className="font-semibold">{copy.containsAlcohol}</p>
           </Callout>
         ) : null}
 
@@ -280,15 +286,15 @@ export function ItemDetailDrawer({
           <Callout
             tone={isAllergenNote(item.legal_notes!) ? "danger" : "warning"}
             icon={<AlertTriangle className="h-5 w-5" aria-hidden />}
-            label="Yasal uyarı"
+            label={copy.legalWarning}
           >
-            <p className="font-semibold">Yasal not</p>
+            <p className="font-semibold">{copy.legalNote}</p>
             <p className="mt-0.5 leading-snug">{item.legal_notes}</p>
           </Callout>
         ) : null}
 
         {allergenMeta.length > 0 ? (
-          <Section title="Alerjenler">
+          <Section title={copy.allergens}>
             <ul className="flex flex-wrap gap-2">
               {allergenMeta.map((a) => (
                 <li key={a.code}>
@@ -306,7 +312,7 @@ export function ItemDetailDrawer({
         ) : null}
 
         {tagMeta.length > 0 ? (
-          <Section title="Diyet etiketleri">
+          <Section title={copy.dietaryTags}>
             <ul className="flex flex-wrap gap-2">
               {tagMeta.map((t) => (
                 <li key={t.code}>
@@ -324,7 +330,7 @@ export function ItemDetailDrawer({
         ) : null}
 
         {hasIngredients ? (
-          <Section title="İçindekiler">
+          <Section title={copy.ingredients}>
             <ul className="flex flex-wrap gap-1.5">
               {item.ingredients!
                 .split(",")

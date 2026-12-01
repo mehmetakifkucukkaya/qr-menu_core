@@ -5,7 +5,8 @@ import { ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/lib/cart-store";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
-import type { PublicMenuBusiness, PublicMenuCta } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuBusiness, PublicMenuCta } from "@/types/menu";
 import { ContactActions, hasDockContact } from "./ContactActions";
 
 interface BottomDockProps {
@@ -13,6 +14,7 @@ interface BottomDockProps {
   cta: PublicMenuCta;
   /** Fallback currency when the cart is empty. */
   currency: string;
+  locale?: LocaleCode;
 }
 
 /**
@@ -27,7 +29,13 @@ interface BottomDockProps {
  * rail instead. Contact buttons only render when the tenant has the data, and
  * the cart half follows the `cart_enabled` plan flag.
  */
-export function BottomDock({ business, cta, currency }: BottomDockProps) {
+export function BottomDock({
+  business,
+  cta,
+  currency,
+  locale = "tr",
+}: BottomDockProps) {
+  const copy = getPublicCopy(locale);
   const cartEnabled = useFeatureFlag("cart_enabled");
   const items = useCartStore((s) => s.items);
   const count = useCartStore((s) => s.totalItems());
@@ -43,13 +51,13 @@ export function BottomDock({ business, cta, currency }: BottomDockProps) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-dock flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
       <div className="glass-strong pointer-events-auto flex items-center gap-0.5 rounded-pill p-1.5 shadow-lg ring-1 ring-black/5 animate-slide-up">
-        <ContactActions variant="icons" business={business} cta={cta} />
+        <ContactActions variant="icons" business={business} cta={cta} locale={locale} />
 
         {showCart ? (
           <button
             type="button"
             onClick={openDrawer}
-            aria-label={`Sepetim — ${count} ürün`}
+            aria-label={copy.myCartWithCount(count)}
             className="ml-1 flex h-11 items-center gap-2.5 rounded-pill bg-primary pl-3.5 pr-4 text-primary-foreground shadow-md transition duration-200 hover:bg-primary/90 active:scale-[0.97]"
           >
             <span className="relative">
@@ -61,7 +69,7 @@ export function BottomDock({ business, cta, currency }: BottomDockProps) {
                 {count > 99 ? "99+" : count}
               </span>
             </span>
-            <span className="text-sm font-semibold">Sepetim</span>
+            <span className="text-sm font-semibold">{copy.myCart}</span>
             <span className="text-sm font-semibold tabular-nums opacity-90">
               {formatPrice(total.toFixed(2), cartCurrency)}
             </span>

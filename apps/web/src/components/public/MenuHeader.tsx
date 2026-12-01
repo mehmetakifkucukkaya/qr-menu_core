@@ -95,11 +95,12 @@ export function MenuHeader({
             <LocaleSelector current={locale} />
             <div className="hidden sm:block">
               <AccountHeaderChip
+                locale={locale}
                 initialProfile={headerInitial}
                 initialLoyaltyBalance={headerLoyaltyBalance}
               />
             </div>
-            <HeaderCartIcon />
+            <HeaderCartIcon locale={locale} />
           </div>
         </div>
       </header>

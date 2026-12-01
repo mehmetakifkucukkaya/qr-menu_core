@@ -9,11 +9,13 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { useCartStore } from "@/lib/cart-store";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
-import type { PublicMenuCategory, PublicMenuItem } from "@/types/menu";
+import { getPublicCopy } from "@/lib/public-i18n";
+import type { LocaleCode, PublicMenuCategory, PublicMenuItem } from "@/types/menu";
 
 interface ItemCardProps {
   item: PublicMenuItem;
   category: PublicMenuCategory;
+  locale?: LocaleCode;
   /** Opens the detail sheet. */
   onSelect?: (item: PublicMenuItem) => void;
   /** allergen code → localised name (from the payload's allergen list). */
@@ -48,9 +50,11 @@ interface ItemCardProps {
 export function ItemCard({
   item,
   category,
+  locale = "tr",
   onSelect,
   allergenNames,
 }: ItemCardProps) {
+  const copy = getPublicCopy(locale);
   const cartEnabled = useFeatureFlag("cart_enabled");
 
   const cartItem = useCartStore((s) =>
@@ -111,6 +115,7 @@ export function ItemCard({
       name={item.name}
       quantity={cartItem?.quantity ?? 0}
       justAdded={justAdded}
+      locale={locale}
       onAdd={handleAdd}
       onInc={handleInc}
       onDec={handleDec}
@@ -130,12 +135,12 @@ export function ItemCard({
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
             {item.is_featured ? (
               <Badge tone="primary" icon={<Star className="h-3 w-3" aria-hidden />}>
-                İmza
+                {copy.badgeFeatured}
               </Badge>
             ) : null}
             {item.is_popular ? (
               <Badge tone="warm" icon={<Flame className="h-3 w-3" aria-hidden />}>
-                Popüler
+                {copy.badgePopular}
               </Badge>
             ) : null}
             {item.is_new ? (
@@ -143,7 +148,7 @@ export function ItemCard({
                 tone="success"
                 icon={<Sparkles className="h-3 w-3" aria-hidden />}
               >
-                Yeni
+                {copy.badgeNew}
               </Badge>
             ) : null}
           </div>
@@ -175,13 +180,13 @@ export function ItemCard({
                     <Flame key={i} className="h-3 w-3" aria-hidden />
                   ),
                 )}
-                <span className="sr-only">Acı seviyesi {item.spice_level}</span>
+                <span className="sr-only">{copy.spiceLevel(item.spice_level)}</span>
               </span>
             ) : null}
             {item.calories ? <span>{Math.round(item.calories)} kcal</span> : null}
             {allergenLabels.length > 0 ? (
               <span className="min-w-0 truncate">
-                İçerir: {allergenLabels.slice(0, 3).join(", ")}
+                {copy.containsPrefix} {allergenLabels.slice(0, 3).join(", ")}
                 {allergenLabels.length > 3 ? ` +${allergenLabels.length - 3}` : ""}
               </span>
             ) : null}
@@ -225,6 +230,7 @@ interface AddControlProps {
   name: string;
   quantity: number;
   justAdded: boolean;
+  locale: LocaleCode;
   onAdd: () => void;
   onInc: () => void;
   onDec: () => void;
@@ -234,21 +240,24 @@ function AddControl({
   name,
   quantity,
   justAdded,
+  locale,
   onAdd,
   onInc,
   onDec,
 }: AddControlProps) {
+  const copy = getPublicCopy(locale);
+
   if (quantity > 0) {
     return (
       <div
         role="group"
-        aria-label={`${name} adedi`}
+        aria-label={copy.itemQuantity(name)}
         className="flex h-10 items-center rounded-full bg-surface shadow-md ring-1 ring-border-strong animate-pop"
       >
         <button
           type="button"
           onClick={onDec}
-          aria-label="Azalt"
+          aria-label={copy.decrease}
           className="relative flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-low active:scale-90 before:absolute before:-inset-1 before:content-['']"
         >
           <Minus className="h-4 w-4" aria-hidden />
@@ -262,7 +271,7 @@ function AddControl({
         <button
           type="button"
           onClick={onInc}
-          aria-label="Arttır"
+          aria-label={copy.increase}
           className="relative flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-low active:scale-90 before:absolute before:-inset-1 before:content-['']"
         >
           <Plus className="h-4 w-4" aria-hidden />
@@ -275,7 +284,7 @@ function AddControl({
     <button
       type="button"
       onClick={onAdd}
-      aria-label={`Sepete Ekle: ${name}`}
+      aria-label={copy.addToCartItem(name)}
       className={clsx(
         "relative flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md",
         "transition duration-200 hover:bg-primary/90 hover:shadow-lg active:scale-90",

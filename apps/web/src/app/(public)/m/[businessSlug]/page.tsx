@@ -334,12 +334,13 @@ function MenuView({
         <PremiumHero
           business={business}
           cta={cta}
+          locale={locale}
           menuName={menu?.name}
         />
 
         {isEmpty ? (
           <div className="mx-auto mt-2 max-w-2xl px-4 pb-10">
-            <EmptyState />
+            <EmptyState locale={locale} />
           </div>
         ) : null}
       </MenuViewClient>
