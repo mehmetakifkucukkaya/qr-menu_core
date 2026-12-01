@@ -46,23 +46,27 @@ export function CategorySection({
           wrapperClassName="mb-4 h-28 w-full rounded-2xl ring-1 ring-black/5 sm:h-36"
         />
       ) : null}
-      <header className="mb-4 flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <header className="mb-4">
+        <div className="flex items-center gap-3">
           <h2
             id={`category-${category.slug}-title`}
             className="font-heading text-2xl font-semibold tracking-tight text-text sm:text-[1.75rem]"
           >
             {category.name}
           </h2>
-          {category.description ? (
-            <p className="mt-1 line-clamp-2 max-w-prose text-sm text-muted">
-              {category.description}
-            </p>
-          ) : null}
+          <span
+            aria-hidden
+            className="h-px flex-1 bg-gradient-to-r from-border-strong/90 via-border/50 to-transparent"
+          />
+          <span className="shrink-0 rounded-pill bg-surface-low px-2.5 py-1 text-xs font-semibold tabular-nums text-muted ring-1 ring-inset ring-border/70">
+            {copy.itemCount(category.items.length)}
+          </span>
         </div>
-        <span className="shrink-0 pb-1 text-xs font-medium text-outline">
-          {copy.itemCount(category.items.length)}
-        </span>
+        {category.description ? (
+          <p className="mt-1.5 line-clamp-2 max-w-prose text-sm text-muted">
+            {category.description}
+          </p>
+        ) : null}
       </header>
       <ul className="space-y-3">
         {category.items.map((item) => (

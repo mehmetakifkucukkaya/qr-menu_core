@@ -98,11 +98,18 @@ export function ItemCard({
   };
 
   const price = formatPrice(item.price, item.currency);
-  const comparePrice =
-    item.compare_at_price &&
-    Number.parseFloat(item.compare_at_price) > Number.parseFloat(item.price)
-      ? formatPrice(item.compare_at_price, item.currency)
-      : null;
+  const currentNum = Number.parseFloat(item.price);
+  const compareNum = item.compare_at_price
+    ? Number.parseFloat(item.compare_at_price)
+    : Number.NaN;
+  const hasCompare = Number.isFinite(compareNum) && compareNum > currentNum;
+  const comparePrice = hasCompare
+    ? formatPrice(item.compare_at_price!, item.currency)
+    : null;
+  const discountPct =
+    hasCompare && compareNum > 0
+      ? Math.round((1 - currentNum / compareNum) * 100)
+      : 0;
 
   const hasImage = Boolean(item.image);
   const allergenLabels = (item.allergens ?? []).map(
@@ -125,8 +132,11 @@ export function ItemCard({
   return (
     <article
       className={clsx(
-        "group relative flex gap-3.5 rounded-2xl bg-surface p-3.5 shadow-card ring-1 ring-border/60",
-        "transition-shadow duration-200 hover:shadow-md hover:ring-border-strong",
+        "group relative flex gap-3.5 rounded-2xl p-3.5 shadow-card ring-1",
+        item.is_featured
+          ? "bg-gradient-to-br from-surface via-surface to-primary-soft/35 ring-primary/20"
+          : "bg-surface ring-border/75",
+        "transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-[1px] hover:shadow-md hover:ring-primary/25",
         "has-[.stretched-link:focus-visible]:ring-2 has-[.stretched-link:focus-visible]:ring-primary sm:p-4",
       )}
     >
@@ -193,12 +203,19 @@ export function ItemCard({
           </p>
         ) : null}
 
-        <div className="mt-auto flex items-baseline gap-2 pt-3">
+        <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-3">
           <span className="font-heading text-lg font-semibold tabular-nums text-primary">
             {price}
           </span>
           {comparePrice ? (
-            <s className="text-sm tabular-nums text-outline">{comparePrice}</s>
+            <>
+              <s className="text-sm tabular-nums text-outline">{comparePrice}</s>
+              {discountPct >= 5 ? (
+                <span className="rounded-pill bg-secondary-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-secondary ring-1 ring-inset ring-secondary/15">
+                  -%{discountPct}
+                </span>
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>
@@ -210,7 +227,7 @@ export function ItemCard({
             alt=""
             aria-hidden
             thumbnail
-            wrapperClassName="h-full w-full rounded-xl ring-1 ring-inset ring-black/5"
+            wrapperClassName="h-full w-full rounded-xl shadow-xs ring-1 ring-inset ring-black/10"
             className="transition-transform duration-500 ease-out-expo group-hover:scale-105"
           />
           {control ? (

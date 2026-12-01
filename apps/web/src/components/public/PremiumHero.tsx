@@ -56,7 +56,7 @@ export function PremiumHero({
 
   return (
     <section
-      className="relative w-full bg-background font-body text-text"
+      className="relative w-full border-b border-border/80 bg-background font-body text-text"
       aria-labelledby="business-name"
     >
       {/* ── Cover ─────────────────────────────────────────────── */}
@@ -64,7 +64,7 @@ export function PremiumHero({
         className={clsx(
           "relative overflow-hidden bg-primary",
           // A photo earns more height; brand artwork stays a slim band.
-          hasRealCover ? "h-44 sm:h-60 lg:h-72" : "h-36 sm:h-44 lg:h-48",
+          hasRealCover ? "h-48 sm:h-64 lg:h-80" : "h-40 sm:h-48 lg:h-56",
         )}
       >
         {hasRealCover ? (
@@ -83,22 +83,26 @@ export function PremiumHero({
           <CoverArtwork />
         )}
         {/* Darkens a photo so the floating header buttons stay legible on any
-            image. The artwork is already dark, so it needs no scrim. */}
+            image and softly fades the lower edge into the identity block. */}
         {hasRealCover ? (
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/30"
+            className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/35"
           />
         ) : null}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-background/20 to-transparent"
+        />
       </div>
 
       {/* ── Identity ──────────────────────────────────────────── */}
-      <div className="mx-auto max-w-6xl px-4 pb-5 sm:px-6 sm:pb-7">
+      <div className="mx-auto max-w-6xl px-4 pb-6 sm:px-6 sm:pb-8">
         <BusinessMark
           name={business.name}
           logo={business.logo}
           loading="eager"
-          className="relative z-raised -mt-11 h-[5.5rem] w-[5.5rem] rounded-3xl bg-surface shadow-lg ring-4 ring-background sm:-mt-14 sm:h-28 sm:w-28"
+          className="relative z-raised -mt-12 h-24 w-24 rounded-3xl bg-surface shadow-xl ring-[5px] ring-background sm:-mt-16 sm:h-28 sm:w-28"
           initialClassName="text-4xl sm:text-5xl"
         />
 

@@ -409,9 +409,9 @@ function CategoryRail({
   return (
     <nav
       aria-label={copy.menuSections}
-      className="rounded-2xl bg-surface p-2.5 shadow-card ring-1 ring-border/60"
+      className="rounded-2xl bg-surface p-2.5 shadow-card ring-1 ring-border/75"
     >
-      <p className="px-3 pb-2 pt-1.5 text-xs font-semibold tracking-wide text-outline">
+      <p className="px-3 pb-2 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-outline">
         {copy.menuSections}
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -423,9 +423,9 @@ function CategoryRail({
                 href={`#category-${cat.slug}`}
                 aria-current={isActive ? "true" : undefined}
                 className={clsx(
-                  "flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors duration-200",
+                  "relative flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors duration-200",
                   isActive
-                    ? "bg-primary-soft font-semibold text-primary"
+                    ? "bg-primary-soft pl-4 font-semibold text-primary ring-1 ring-inset ring-primary/15 before:absolute before:bottom-2 before:left-1 before:top-2 before:w-1 before:rounded-full before:bg-primary"
                     : "font-medium text-muted hover:bg-surface-low hover:text-text",
                 )}
               >
@@ -473,16 +473,16 @@ function CartRail({
   return (
     <section
       aria-labelledby="cart-rail-title"
-      className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/75"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3.5">
         <h3
           id="cart-rail-title"
           className="font-heading text-lg font-semibold text-text"
         >
           {copy.orderSummary}
         </h3>
-        <span className="rounded-pill bg-surface-low px-2.5 py-1 text-xs font-semibold tabular-nums text-muted">
+        <span className="rounded-pill bg-primary-soft px-2.5 py-1 text-xs font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
           {copy.itemCount(count)}
         </span>
       </div>
@@ -528,7 +528,7 @@ function CartRail({
         </ul>
       )}
 
-      <div className="flex items-baseline justify-between border-t border-border pt-4">
+      <div className="flex items-baseline justify-between rounded-xl bg-surface-low/80 px-4 py-3">
         <span className="text-sm font-medium text-muted">{copy.total}</span>
         <span className="font-heading text-2xl font-semibold tabular-nums text-primary">
           {fmt(total)}

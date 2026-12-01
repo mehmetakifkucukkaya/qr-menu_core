@@ -179,13 +179,15 @@ export function ContactActions({
             rel={action.external ? "noopener noreferrer" : undefined}
             onClick={action.onClick}
             className={clsx(
-              "flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface text-[0.8125rem] font-semibold text-text",
-              "shadow-card ring-1 ring-border/70 transition duration-200",
-              "hover:shadow-md hover:ring-border-strong active:scale-[0.97] active:shadow-sm",
-              "sm:h-14 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-4",
+              "group flex h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface text-[0.8125rem] font-semibold text-text",
+              "shadow-card ring-1 ring-border/80 transition-[box-shadow,transform,border-color] duration-200 ease-out-expo",
+              "hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/25 active:scale-[0.97] active:shadow-sm",
+              "sm:h-[3.75rem] sm:flex-row sm:justify-start sm:gap-3 sm:px-3.5",
             )}
           >
-            <span className="text-primary">{action.icon}</span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground sm:h-9 sm:w-9">
+              {action.icon}
+            </span>
             <span className="truncate">{action.label}</span>
           </a>
         </li>
