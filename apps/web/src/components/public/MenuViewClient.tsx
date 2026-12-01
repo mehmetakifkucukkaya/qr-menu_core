@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -11,6 +11,7 @@ import { resolveCurrency } from "@/lib/currency";
 import { trackEvent } from "@/lib/events";
 import { FeatureFlagProvider, useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
+import { collectUsedDietaryTags, filterMenuCategories } from "@/lib/menu-filter";
 import { getPublicCopy } from "@/lib/public-i18n";
 import type {
   LocaleCode,
@@ -31,6 +32,7 @@ import { CartHydrator } from "./CartHydrator";
 import { CategoryNav } from "./CategoryNav";
 import { CategorySection } from "./CategorySection";
 import { ItemDetailDrawer } from "./ItemDetailDrawer";
+import { MenuFilterBar } from "./MenuFilterBar";
 import { MenuHeader } from "./MenuHeader";
 import { useCategorySpy } from "./useCategorySpy";
 
@@ -233,7 +235,42 @@ function MenuContent({
   const ordersEnabled = useFeatureFlag("orders_enabled");
   const openDrawer = useCartStore((s) => s.openDrawer);
 
-  const slugs = useMemo(() => categories.map((c) => c.slug), [categories]);
+  const [query, setQuery] = useState("");
+  const [activeTags, setActiveTags] = useState<string[]>([]);
+
+  const totalCatalogItems = useMemo(
+    () => categories.reduce((sum, cat) => sum + cat.items.length, 0),
+    [categories],
+  );
+  const usedTags = useMemo(
+    () => collectUsedDietaryTags(categories, dietaryTags),
+    [categories, dietaryTags],
+  );
+  const filteredCategories = useMemo(
+    () => filterMenuCategories(categories, { query, activeTags, locale }),
+    [categories, query, activeTags, locale],
+  );
+  const totalMatches = useMemo(
+    () => filteredCategories.reduce((sum, cat) => sum + cat.items.length, 0),
+    [filteredCategories],
+  );
+  const hasActiveFilters = query.trim().length > 0 || activeTags.length > 0;
+  const showFilterBar = totalCatalogItems >= 4;
+
+  const handleToggleTag = useCallback((code: string) => {
+    setActiveTags((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+  }, []);
+  const handleClearFilters = useCallback(() => {
+    setQuery("");
+    setActiveTags([]);
+  }, []);
+
+  const slugs = useMemo(
+    () => filteredCategories.map((c) => c.slug),
+    [filteredCategories],
+  );
   const activeSlug = useCategorySpy(slugs);
 
   // Allergen codes arrive as English identifiers ("dairy"); the payload carries
@@ -248,31 +285,72 @@ function MenuContent({
 
   return (
     <>
-      <CategoryNav categories={categories} activeSlug={activeSlug} locale={locale} />
+      <CategoryNav categories={filteredCategories} activeSlug={activeSlug} locale={locale} />
 
       <div className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:pb-16 lg:pt-7">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
           {/* ── LEFT RAIL: desktop-only category list ── */}
           <aside className="hidden lg:sticky lg:top-[calc(var(--header-h)+1.25rem)] lg:col-span-3 lg:block">
-            <CategoryRail categories={categories} activeSlug={activeSlug} locale={locale} />
+            <CategoryRail categories={filteredCategories} activeSlug={activeSlug} locale={locale} />
           </aside>
 
           {/* ── MAIN FEED ── */}
           <div
             className={clsx(
-              "flex flex-col gap-10",
+              "flex flex-col",
               cartEnabled ? "lg:col-span-6" : "lg:col-span-9",
             )}
           >
-            {categories.map((category) => (
-              <CategorySection
-                key={category.id}
-                category={category}
+            {showFilterBar ? (
+              <MenuFilterBar
+                query={query}
+                onQueryChange={setQuery}
+                tags={usedTags}
+                activeTags={activeTags}
+                onToggleTag={handleToggleTag}
+                onClearAll={handleClearFilters}
                 locale={locale}
-                onItemSelect={onItemSelect}
-                allergenNames={allergenNames}
+                totalMatches={totalMatches}
+                hasActiveFilters={hasActiveFilters}
               />
-            ))}
+            ) : null}
+
+            {filteredCategories.length === 0 && hasActiveFilters ? (
+              <div
+                role="status"
+                className="flex flex-col items-center rounded-3xl border border-dashed border-border-strong bg-surface px-6 py-12 text-center"
+              >
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+                  <Search className="h-6 w-6" aria-hidden />
+                </span>
+                <p className="font-heading text-xl font-semibold text-text">
+                  {copy.noResultsTitle}
+                </p>
+                <p className="mt-2 max-w-sm text-sm text-muted">
+                  {copy.noResultsMessage}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handleClearFilters}
+                  className="mt-5"
+                >
+                  {copy.clearFilters}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-10">
+                {filteredCategories.map((category) => (
+                  <CategorySection
+                    key={category.id}
+                    category={category}
+                    locale={locale}
+                    onItemSelect={onItemSelect}
+                    allergenNames={allergenNames}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* ── RIGHT RAIL: desktop-only cart summary (when ordering is on) ── */}
