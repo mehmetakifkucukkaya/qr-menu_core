@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { ChefHat, Globe, Mail, Sparkles } from "lucide-react";
 
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
@@ -34,14 +34,31 @@ export default function ForgotPasswordPage() {
           <span className="font-heading text-xl font-semibold">QR Menü</span>
         </div>
 
-        <div className="relative max-w-md">
-          <h2 className="font-heading text-4xl font-semibold leading-tight tracking-tight">
-            Şifrenizi kendiniz sıfırlayın.
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-primary-foreground/80">
-            E-posta adresinizi girin; size yeni bir şifre belirlemek için
-            bağlantı gönderelim.
-          </p>
+        <div className="relative max-w-md space-y-6">
+          <div>
+            <h2 className="font-heading text-4xl font-semibold leading-tight tracking-tight">
+              Şifrenizi kendiniz sıfırlayın.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-primary-foreground/80">
+              E-posta adresinizi girin; size yeni bir şifre belirlemek için
+              bağlantı gönderelim.
+            </p>
+          </div>
+
+          <ul className="space-y-3 text-sm text-primary-foreground/90">
+            <li className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15 backdrop-blur-sm">
+              <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Tek kullanımlık güvenli sıfırlama bağlantısı</span>
+            </li>
+            <li className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15 backdrop-blur-sm">
+              <ChefHat className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Yönetim ve mutfak paneline hızlı dönüş</span>
+            </li>
+            <li className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15 backdrop-blur-sm">
+              <Globe className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Müşteri menünüz kesintisiz yayında kalır</span>
+            </li>
+          </ul>
         </div>
 
         <p className="relative text-sm text-primary-foreground/70">
@@ -50,7 +67,7 @@ export default function ForgotPasswordPage() {
       </aside>
 
       <section className="flex items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-md rounded-3xl bg-surface p-7 shadow-md ring-1 ring-border/75 sm:p-9">
           <div
             aria-hidden
             className="mb-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-base font-bold text-primary-foreground shadow-md lg:hidden"
