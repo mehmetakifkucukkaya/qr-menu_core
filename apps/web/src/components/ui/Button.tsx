@@ -42,24 +42,26 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const base =
-  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
+  "relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
   "transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-out-expo " +
   "active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 " +
   "aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-md",
+    "bg-primary text-primary-foreground shadow-sm ring-1 ring-inset ring-white/10 hover:bg-primary/90 hover:shadow-md",
   secondary:
-    "bg-secondary text-white shadow-sm hover:bg-secondary/90 hover:shadow-md",
+    "bg-secondary text-white shadow-sm ring-1 ring-inset ring-white/10 hover:bg-secondary/90 hover:shadow-md",
   soft: "bg-primary-soft text-primary hover:bg-primary/15",
   outline:
-    "border border-border-strong bg-surface text-text hover:bg-surface-low hover:border-input",
+    "border border-border-strong bg-surface text-text shadow-xs hover:bg-surface-low hover:border-input hover:shadow-sm",
   ghost: "text-text hover:bg-surface-low",
   danger: "bg-danger text-white shadow-sm hover:bg-danger/90",
   "danger-soft": "bg-danger-soft text-danger hover:bg-danger/15",
-  inverse: "bg-white/15 text-primary-foreground hover:bg-white/25",
-  floating: "bg-surface/90 text-text shadow-md backdrop-blur hover:bg-surface",
+  inverse:
+    "bg-white/15 text-primary-foreground ring-1 ring-inset ring-white/15 backdrop-blur-sm hover:bg-white/25",
+  floating:
+    "bg-surface/90 text-text shadow-md ring-1 ring-black/5 backdrop-blur-md hover:bg-surface",
 };
 
 const sizes: Record<ButtonSize, string> = {

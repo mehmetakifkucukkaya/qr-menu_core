@@ -26,11 +26,11 @@ export type BadgeTone =
 
 const tones: Record<BadgeTone, string> = {
   neutral: "bg-surface-low text-muted ring-1 ring-inset ring-border",
-  primary: "bg-primary-soft text-primary",
-  warm: "bg-secondary-soft text-secondary",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  danger: "bg-danger-soft text-danger",
+  primary: "bg-primary-soft text-primary ring-1 ring-inset ring-primary/15",
+  warm: "bg-secondary-soft text-secondary ring-1 ring-inset ring-secondary/15",
+  success: "bg-success-soft text-success ring-1 ring-inset ring-success/15",
+  warning: "bg-warning-soft text-warning ring-1 ring-inset ring-warning/15",
+  danger: "bg-danger-soft text-danger ring-1 ring-inset ring-danger/15",
   solid: "bg-primary text-primary-foreground shadow-sm",
 };
 

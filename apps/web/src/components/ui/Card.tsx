@@ -31,9 +31,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClass: Record<CardVariant, string> = {
-  default: "bg-surface border border-border shadow-sm",
-  glass: "surface-overlay border border-border/40 shadow-md",
-  outline: "border border-border bg-transparent",
+  default: "bg-surface ring-1 ring-border/75 shadow-card",
+  glass: "surface-overlay ring-1 ring-border/50 shadow-md",
+  outline: "border border-border-strong/70 bg-transparent",
 };
 
 export function Card({
@@ -49,7 +49,7 @@ export function Card({
         "rounded-2xl p-5",
         variantClass[variant],
         interactive &&
-          "cursor-pointer transition-shadow duration-200 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          "cursor-pointer transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         className,
       )}
       {...rest}
