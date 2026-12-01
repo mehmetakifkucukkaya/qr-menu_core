@@ -20,7 +20,7 @@ from decimal import Decimal
 
 import pytest
 
-from apps.payment.models import OrderPayment, RefundRecord
+from apps.payment.models import RefundRecord
 from apps.payment.services import (
     create_payment_for_order,
     handle_webhook_event,
@@ -66,7 +66,6 @@ def test_handle_webhook_event_idempotent(
     mock_stripe_payment_intent, make_payment_settings, organization_a, make_order
 ):
     """A duplicate ``evt_xxx`` returns the cached row, never double-processes."""
-    from apps.payment.providers import WebhookEvent as PWH  # re-export from base
     from apps.payment.models import WebhookEvent
 
     make_payment_settings(organization_a)
@@ -100,7 +99,6 @@ def test_handle_webhook_event_payment_intent_succeeded_updates_order(
     mock_stripe_payment_intent, make_payment_settings, organization_a, make_order
 ):
     from apps.orders.models import OrderStatus
-    from apps.payment.models import OrderPayment
 
     make_payment_settings(organization_a)
     order = make_order(organization_a)
@@ -137,7 +135,6 @@ def test_handle_webhook_event_already_paid_no_op(
     """If order is already confirmed, the webhook is a no-op."""
     from apps.orders.services import transition_status
     from apps.orders.models import OrderStatus
-    from apps.payment.models import OrderPayment
 
     make_payment_settings(organization_a)
     order = make_order(organization_a)

@@ -13,14 +13,12 @@ verification is the substitute — but it does NOT skip auth in any
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Sum
-from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
@@ -46,7 +44,6 @@ from .errors import (
 )
 from .models import OrderPayment, PaymentSettings, RefundRecord, WebhookEvent
 from .permissions import PaymentsFeatureEnabled
-from .providers.base import InvalidSignatureError
 from .serializers import (
     CreatePaymentIntentSerializer,
     OrderPaymentPublicSerializer,

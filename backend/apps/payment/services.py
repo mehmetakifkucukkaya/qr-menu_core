@@ -17,7 +17,6 @@ the admin or check-out paths.
 
 from __future__ import annotations
 
-import json
 import logging
 from decimal import Decimal
 from typing import Optional
@@ -189,7 +188,6 @@ def refund_payment(
     for the same idempotency-key; we catch ``InvalidRequestError`` with
     a known Stripe pattern and return the prior row.
     """
-    from .models import PaymentSettings  # noqa: WPS433 — local import avoids circular
 
     payment = getattr(order, "payment", None)
     if payment is None:

@@ -16,8 +16,6 @@ from __future__ import annotations
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-import pytest
-from rest_framework.exceptions import ValidationError
 
 from apps.translate import services
 from apps.translate.models import AIProductDescription

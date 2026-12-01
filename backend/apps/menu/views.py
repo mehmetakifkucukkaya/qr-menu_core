@@ -21,7 +21,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsOrganizationMember
-from apps.accounts.models import Membership
 from apps.billing.services import enforce_limit
 from apps.billing.errors import LimitExceeded
 

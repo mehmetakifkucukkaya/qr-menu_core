@@ -14,8 +14,6 @@ flow:
 
 from __future__ import annotations
 
-from datetime import datetime
-from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -29,7 +27,6 @@ from apps.billing.services import (
     record_usage,
     reset_usage_for_org,
 )
-from apps.billing.tests.factories import make_plan_settings
 
 pytestmark = pytest.mark.django_db
 

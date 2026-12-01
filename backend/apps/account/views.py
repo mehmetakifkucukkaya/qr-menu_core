@@ -60,24 +60,16 @@ import logging
 from typing import Optional
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
-from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Sum
-from rest_framework import status
-from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.models import Membership
 from apps.accounts.permissions import IsOrganizationMember
-from apps.branches.models import Branch
-from apps.menu.models import Menu
 from apps.organizations.models import Organization
 
 from .models import Customer, LoyaltySettings, LoyaltyTransaction
@@ -85,7 +77,6 @@ from .services import (
     LoyaltyError,
     MagicLinkError,
     customer_balance,
-    redeem_points,
     request_magic_link,
     adjust_points,
     verify_magic_link,
@@ -96,7 +87,6 @@ from .serializers import (
     CustomerProfileSerializer,
     CustomerProfileUpdateSerializer,
     LoyaltyAdjustSerializer,
-    LoyaltyReadSerializer,
     LoyaltyTransactionSerializer,
     MagicLinkRequestSerializer,
     PublicLoyaltySettingsSerializer,
@@ -436,7 +426,6 @@ class CustomerOrderHistoryView(APIView):
         if status_filter:
             qs = qs.filter(status=status_filter)
         rows = list(qs[:100])
-        from apps.orders.models import OrderStatus
 
         results = [
             {

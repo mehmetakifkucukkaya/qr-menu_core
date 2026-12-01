@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from .constants import FEATURE_FIELDS, PLAN_CHOICES
+from .constants import PLAN_CHOICES
 from .models import PlanSettings
 
 

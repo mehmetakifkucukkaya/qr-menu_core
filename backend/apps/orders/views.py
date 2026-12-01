@@ -42,7 +42,6 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.models import Membership
 from apps.accounts.permissions import IsOrganizationMember
 from apps.audit.services import record_event
 from apps.branches.models import Branch
@@ -52,7 +51,7 @@ from apps.organizations.models import Organization
 # Sprint 10A — Customer + loyalty integration (D-025). Public orders
 # can now (optionally) attach to a logged-in customer via cookie and
 # redeem loyalty puan against the total.
-from apps.account.models import Customer, LoyaltySettings
+from apps.account.models import LoyaltySettings
 from apps.account.services import LoyaltyError, customer_balance, redeem_points
 
 from .models import CancelReason, Order, OrderStatus

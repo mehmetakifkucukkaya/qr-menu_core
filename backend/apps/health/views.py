@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from django import __version__ as django_version
 from django.db import connections
 from django.db.utils import OperationalError
 from rest_framework.permissions import AllowAny

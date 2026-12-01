@@ -21,8 +21,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from django.core.cache import cache
-from django.test import override_settings
 from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
@@ -184,7 +182,6 @@ def test_public_menu_branch_filter(org_a, menu, category, item):
 def test_public_menu_inactive_category_excluded(menu, category):
     """Categories with is_active=False must not appear in payload."""
     from apps.menu.models import MenuCategory
-    from apps.organizations.models import Organization
 
     org = menu.organization
     MenuCategory.objects.create(
@@ -200,7 +197,6 @@ def test_public_menu_inactive_category_excluded(menu, category):
 def test_public_menu_inactive_item_excluded(menu, category):
     """Items with is_active=False or is_available=False must not appear."""
     from apps.menu.models import MenuItem
-    from apps.organizations.models import Organization
     from decimal import Decimal
 
     org = menu.organization
@@ -236,7 +232,6 @@ def test_public_menu_unavailable_item_not_returned_in_payload(menu, category):
     remain the source of truth.
     """
     from apps.menu.models import MenuItem
-    from apps.organizations.models import Organization
     from decimal import Decimal
 
     org = menu.organization

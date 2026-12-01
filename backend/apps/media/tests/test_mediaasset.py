@@ -14,7 +14,6 @@ from __future__ import annotations
 import io
 
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from apps.media.models import MediaAsset, MediaKind
@@ -25,7 +24,6 @@ from apps.media.processing import (
 )
 from apps.media.storage import (
     LocalStorageBackend,
-    S3StorageBackend,
     build_storage_key,
     get_storage_backend,
     reset_storage_backend_cache,

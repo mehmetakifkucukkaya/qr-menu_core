@@ -18,7 +18,6 @@ from apps.billing.constants import (
     default_features,
     is_valid_plan,
 )
-from apps.billing.models import PlanSettings, TenantUsageCounter
 
 pytestmark = pytest.mark.django_db
 

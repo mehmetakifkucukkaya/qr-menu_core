@@ -17,11 +17,9 @@ Pattern notes
 
 from __future__ import annotations
 
-import json
 from decimal import Decimal
 
 import pytest
-from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.account.models import Customer, MagicLinkToken

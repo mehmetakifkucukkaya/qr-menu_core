@@ -39,8 +39,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from django.db.models import Count, F, FloatField
-from django.db.models.functions import Cast, TruncDate
+from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -48,7 +48,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Membership
 from apps.accounts.permissions import IsOrganizationMember
 
 from apps.qr.models import QRCode

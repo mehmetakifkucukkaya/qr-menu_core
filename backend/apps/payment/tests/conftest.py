@@ -18,7 +18,6 @@ import time
 
 import pytest
 from django.core.cache import cache
-from rest_framework.test import APIClient
 
 WEBHOOK_SECRET = "whsec_dummy_abcdef0123456789"
 

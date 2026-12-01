@@ -301,7 +301,6 @@ class SlugAvailabilityView(APIView):
         if closed is not None:
             return closed
 
-        from .serializers import SlugAvailabilitySerializer
 
         slug = (request.query_params.get("slug") or "").strip().lower()
         if not slug:

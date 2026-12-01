@@ -33,7 +33,7 @@ from datetime import timedelta
 from typing import Optional, Union
 
 from django.conf import settings
-from django.db.models import Count, F, Sum
+from django.db.models import F
 from django.utils import timezone
 
 from apps.audit.services import record_event
@@ -44,12 +44,9 @@ from .constants import (
     FEATURE_FIELDS,
     FEATURE_LABELS,
     OPS,
-    ORDERS,
     PLAN_TIER_LIMITS,
     PLAN_TIER_ORDER,
-    PRO,
     RESOURCE_FIELDS,
-    USAGE_LIMIT_COUNTER_FIELD,
     USAGE_LIMIT_RESOURCES,
     USAGE_METRICS,
     default_features,

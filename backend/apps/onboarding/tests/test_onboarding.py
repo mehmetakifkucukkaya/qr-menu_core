@@ -18,13 +18,11 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.billing.models import PlanSettings
-from apps.menu.models import MenuCategory, MenuItem
+from apps.menu.models import MenuCategory
 from apps.onboarding import services
-from apps.qr.models import QRCode
 
 
 pytestmark = pytest.mark.django_db

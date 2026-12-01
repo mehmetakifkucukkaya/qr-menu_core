@@ -31,7 +31,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Membership
 from apps.accounts.permissions import IsOrganizationMember
 from apps.audit.services import record_event
 from apps.menu.models import LOCALE_CHOICES, MenuCategory, MenuItem

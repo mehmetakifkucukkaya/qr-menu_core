@@ -49,7 +49,6 @@ def test_create_branch_in_own_organization_succeeds(api_client, org_a):
 
 def test_cannot_create_branch_under_other_organization(api_client, org_a, org_b):
     """User A tries to create a branch under org B → 400 (FK violation or validation)."""
-    from rest_framework.exceptions import ValidationError as DRFValidationError
 
     _login(api_client, "owner-a@example.com")
     response = api_client.post(

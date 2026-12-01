@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import pytest
 from django.urls import reverse
-from rest_framework.test import APIClient
 
-from apps.menu.models import MenuItem
 from apps.menu.services.visibility import get_full_menu_payload
 
 

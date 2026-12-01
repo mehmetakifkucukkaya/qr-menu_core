@@ -21,7 +21,6 @@ from decimal import Decimal
 
 import pytest
 from django.db import transaction
-from django.utils import timezone
 
 from apps.account.models import LoyaltySettings, LoyaltyTransaction
 from apps.account.services import (

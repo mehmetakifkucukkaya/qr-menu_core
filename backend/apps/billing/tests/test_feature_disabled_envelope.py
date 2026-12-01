@@ -21,7 +21,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from rest_framework.test import APIClient
 
 from apps.billing.constants import BASIC, default_features
 from apps.billing.models import PlanSettings

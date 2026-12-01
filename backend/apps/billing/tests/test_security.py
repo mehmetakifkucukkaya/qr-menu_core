@@ -20,7 +20,6 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditEvent
 from apps.billing.constants import BASIC, OPS
-from apps.menu.models import Menu, MenuCategory
 
 pytestmark = pytest.mark.django_db
 
@@ -32,7 +31,6 @@ pytestmark = pytest.mark.django_db
 
 def test_endpoint_requires_org_member(make_plan_settings, organization_a, django_user_model):
     """A user with NO membership at all → endpoint blocks app-level data."""
-    from apps.audit.models import AuditEvent
 
     make_plan_settings(organization_a, plan=OPS)
     # Bare owner user with no Membership row.

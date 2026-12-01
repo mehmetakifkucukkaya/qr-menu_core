@@ -18,7 +18,7 @@ from decimal import Decimal
 import pytest
 
 from apps.audit.models import AuditEvent
-from apps.translate.models import AIProductDescription, TranslationMemory
+from apps.translate.models import TranslationMemory
 
 from .conftest import (
     _build_fake_openai,
@@ -171,7 +171,6 @@ def test_audit_event_organization_scoped(
 ):
     """org_a's request must emit audit events under org_a, not org_b."""
     _seed_item_in_org(org_a=None) if False else None  # placeholder
-    from apps.organizations.models import Organization
     # Just trigger a translate request as org_a and check the org_a FK.
     with (
         patch_settings(_stub_settings()),

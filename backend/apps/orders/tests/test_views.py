@@ -25,8 +25,7 @@ from decimal import Decimal
 import pytest
 
 from apps.audit.models import AuditEvent
-from apps.orders.models import Order, OrderItem
-from apps.orders.services import transition_status
+from apps.orders.models import Order
 
 pytestmark = pytest.mark.django_db
 

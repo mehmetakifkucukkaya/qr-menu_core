@@ -69,7 +69,6 @@ def test_normalize_fills_missing_days():
 def test_branch_admin_form_rejects_bad_working_hours(org_a):
     """BranchAdminForm rejects malformed working_hours_json."""
     from apps.branches.admin import BranchAdminForm
-    from apps.branches.models import Branch
 
     form = BranchAdminForm(
         data={

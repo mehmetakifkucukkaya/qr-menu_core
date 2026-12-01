@@ -33,8 +33,12 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ", "RUF"]
 ignore = [
-    "E501",  # line length (handled by formatter)
-    "B008",  # function call in default argument (DRF viewsets pattern)
+    "E501",    # line length (handled by formatter)
+    "B008",    # function call in default argument (DRF viewsets pattern)
+    "RUF001",  # ambiguous Unicode characters in Turkish strings
+    "RUF002",  # ambiguous Unicode characters in Turkish docstrings
+    "RUF003",  # ambiguous Unicode characters in Turkish comments
+    "RUF012",  # mutable class attributes without ClassVar (Django/DRF pattern)
 ]
 
 [tool.ruff.lint.per-file-ignores]

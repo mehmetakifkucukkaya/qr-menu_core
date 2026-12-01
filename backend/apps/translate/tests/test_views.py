@@ -16,7 +16,6 @@ live in ``test_security.py``.
 from __future__ import annotations
 
 from decimal import Decimal
-from unittest.mock import patch
 
 import pytest
 
@@ -24,10 +23,8 @@ from apps.audit.models import AuditEvent
 from apps.translate.models import AIProductDescription, TranslationMemory
 
 from .conftest import (
-    _build_fake_anthropic,
     _build_fake_openai,
     _stub_settings,
-    patch_get_anthropic,
     patch_get_openai,
     patch_settings,
 )

@@ -26,7 +26,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsOrganizationMember
-from apps.accounts.models import Membership
 from apps.branches.models import Branch
 from apps.menu.models import Menu, MenuCategory, MenuItem
 

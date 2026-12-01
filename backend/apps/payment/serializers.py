@@ -8,7 +8,6 @@ just the last 4 chars.
 
 from __future__ import annotations
 
-from decimal import Decimal
 
 from rest_framework import serializers
 

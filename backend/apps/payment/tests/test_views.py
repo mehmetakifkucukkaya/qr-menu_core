@@ -5,12 +5,11 @@
 
 from __future__ import annotations
 
-import json
 
 import pytest
 from rest_framework.test import APIClient
 
-from apps.payment.models import OrderPayment, RefundRecord
+from apps.payment.models import RefundRecord
 from apps.payment.services import create_payment_for_order
 
 

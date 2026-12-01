@@ -14,7 +14,7 @@ Covers ``apps.translate.services.translate_text``:
 from __future__ import annotations
 
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from rest_framework.exceptions import ValidationError
@@ -25,7 +25,6 @@ from apps.translate.models import TranslationMemory
 from .conftest import (
     _build_fake_anthropic,
     _build_fake_openai,
-    _json_dumps,
     _stub_settings,
     patch_get_anthropic,
     patch_get_openai,

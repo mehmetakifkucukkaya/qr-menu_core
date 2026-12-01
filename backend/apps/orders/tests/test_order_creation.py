@@ -21,7 +21,6 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from apps.orders import services
-from apps.orders.models import Order, OrderItem
 
 pytestmark = pytest.mark.django_db
 

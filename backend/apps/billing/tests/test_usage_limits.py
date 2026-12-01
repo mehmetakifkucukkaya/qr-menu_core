@@ -19,7 +19,6 @@ endpoint that would have crossed it answers 402.
 
 from __future__ import annotations
 
-from decimal import Decimal
 
 import pytest
 from rest_framework.test import APIClient
@@ -31,8 +30,6 @@ from apps.billing.services import (
     enforce_usage_limit,
     record_usage,
 )
-from apps.billing.tests.factories import make_plan_settings
-from apps.menu.models import Menu, MenuCategory, MenuItem
 
 
 pytestmark = pytest.mark.django_db

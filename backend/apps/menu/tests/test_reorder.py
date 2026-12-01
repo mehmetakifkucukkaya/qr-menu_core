@@ -66,7 +66,6 @@ def test_reorder_validates_ownership(menu, category, org_b):
 
     # Create a category belonging to org_b
     from apps.menu.models import Menu
-    from apps.organizations.models import Organization
 
     # Note: category fixture is under org_a via menu fixture
     # For org_b, create its own menu + category

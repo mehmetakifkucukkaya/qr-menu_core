@@ -12,15 +12,11 @@
 
 from __future__ import annotations
 
-import json
 from decimal import Decimal
 
 import pytest
-from cryptography.fernet import InvalidToken
 
-from apps.payment.crypto import decrypt, encrypt
-from apps.payment.errors import PaymentSettingMissing
-from apps.payment.providers import PROVIDERS, IyzicoProvider, StripeProvider
+from apps.payment.providers import IyzicoProvider, StripeProvider
 from apps.payment.providers.base import InvalidSignatureError
 from apps.payment.tests.conftest import stripe_event, stripe_signature
 

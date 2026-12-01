@@ -23,7 +23,7 @@ import pytest
 from django.test import override_settings
 from rest_framework.test import APIClient
 
-from apps.account.models import Customer, LoyaltyTransaction
+from apps.account.models import Customer
 from apps.account.services import (
     LoyaltyError,
     customer_balance,
@@ -211,7 +211,6 @@ def test_loyalty_earned_audit_event_is_org_scoped(org_a):
 
 
 def test_loyalty_adjusted_audit_includes_admin_actor(api_client, org_a, django_user_model):
-    from django.contrib.auth import get_user_model
 
     make_loyalty_settings(org_a, is_enabled=True)
     customer = make_customer(email="audit-adj@example.com")

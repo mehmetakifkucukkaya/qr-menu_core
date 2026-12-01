@@ -9,10 +9,9 @@ from datetime import timedelta
 import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
-from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Membership, MembershipRole, User
+from apps.accounts.models import Membership, User
 from apps.audit.models import AuditEvent
 from apps.billing.models import PlanSettings
 from apps.onboarding.provisioning import provision_tenant
