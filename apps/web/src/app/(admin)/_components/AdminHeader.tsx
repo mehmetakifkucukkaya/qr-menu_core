@@ -12,6 +12,7 @@ import type { CurrentUser } from "@/types/admin";
 import type { FeatureFlags } from "@/types/public";
 import { AdminNavList } from "./AdminNav";
 import { AdminAccountLinks, AdminBrand } from "./AdminSidebarParts";
+import { AdminGlobalSearch } from "./AdminGlobalSearch";
 
 interface AdminHeaderProps {
   user: CurrentUser;
@@ -131,7 +132,7 @@ export function AdminHeader({
           </p>
 
           {/* Larger screens: the full trail. */}
-          <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 sm:block">
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 shrink-0 sm:block">
             {crumbs.length > 0 ? (
               <ol className="flex items-center gap-1 text-sm text-muted">
                 {crumbs.map((crumb, idx) => {
@@ -171,7 +172,13 @@ export function AdminHeader({
             )}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-3">
+          {/* Global quick jump — the reference design's search field. Hidden on
+              phones, where the drawer already carries the navigation. */}
+          <div className="hidden min-w-0 flex-1 justify-center lg:flex">
+            <AdminGlobalSearch role={role} features={features} />
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">
               <p
                 className="max-w-[14rem] truncate text-sm font-medium text-text"

@@ -210,7 +210,9 @@ export default async function AdminLayout({
           id="main-content"
           className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
-          <div className="mx-auto max-w-6xl">
+          {/* 1440 px like the reference design: a 240 px rail + a 32 px gutter
+              leaves a comfortable measure for the data-dense admin tables. */}
+          <div className="mx-auto max-w-[1440px]">
             {mayOpenPage ? (
               <AdminRoleGuard role={role}>{children}</AdminRoleGuard>
             ) : (
