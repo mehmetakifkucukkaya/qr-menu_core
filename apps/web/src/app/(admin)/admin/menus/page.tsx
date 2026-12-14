@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { UtensilsCrossed, Plus, Globe, MapPin } from "lucide-react";
+import { UtensilsCrossed, Plus, Globe, MapPin, ChevronRight } from "lucide-react";
 
 import { AdminErrorState } from "@/app/(admin)/_components/ErrorState";
 import { AdminEmptyState } from "@/app/(admin)/_components/EmptyState";
@@ -43,25 +43,25 @@ export default async function MenusListPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
             Katalog
           </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight text-primary">
+          <h1 className="font-heading text-2xl font-bold text-text">
             Menüler
           </h1>
-          <p className="mt-1 text-sm text-on-surface-variant">
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             İşletmenize ait tüm menüleri buradan yönetebilirsiniz. Bir menü
             açıp kategori ve ürün ekleyebilir, çevirileri düzenleyebilirsiniz.
           </p>
         </div>
         <Link
           href="/admin/menus/new"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden />
           Yeni menü
         </Link>
       </header>
@@ -96,7 +96,7 @@ export default async function MenusListPage() {
             <li key={menu.id}>
               <Link
                 href={`/admin/menus/${menu.id}`}
-                className="group flex h-full flex-col gap-2 rounded-lg border border-border bg-surface p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="group flex h-full flex-col gap-2 rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 transition hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -134,10 +134,15 @@ export default async function MenusListPage() {
                       {menu.branch.name}
                     </span>
                   ) : null}
-                  <span>
-                    {formatDate(menu.updated_at)}
-                  </span>
+                  <span>{formatDate(menu.updated_at)}</span>
                 </div>
+                <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+                  Düzenle
+                  <ChevronRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </span>
               </Link>
             </li>
           ))}

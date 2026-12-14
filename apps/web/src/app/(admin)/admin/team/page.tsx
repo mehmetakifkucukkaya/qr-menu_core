@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
-import { UserCog } from "lucide-react";
 
 import { AdminErrorState } from "@/app/(admin)/_components/ErrorState";
+import { SettingsNav } from "@/app/(admin)/_components/SettingsNav";
 import { AdminApiError, fetchCurrentUser, fetchTeam } from "@/lib/api-admin";
 import { TeamClient } from "./TeamClient";
 
@@ -47,10 +47,7 @@ export default async function TeamPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-end gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <UserCog className="h-5 w-5" aria-hidden />
-        </span>
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Hesap</p>
           <h1 className="font-heading text-2xl font-bold text-text">Ekip</h1>
@@ -59,6 +56,8 @@ export default async function TeamPage() {
           </p>
         </div>
       </header>
+
+      <SettingsNav current="/admin/team" />
 
       {error ? (
         <AdminErrorState title="Ekip listesi alınamadı" message={error} code="team.fetch_failed" />

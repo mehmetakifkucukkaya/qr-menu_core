@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Building2 } from "lucide-react";
 
 import { AdminErrorState } from "@/app/(admin)/_components/ErrorState";
+import { SettingsNav } from "@/app/(admin)/_components/SettingsNav";
 import { BusinessForm } from "./BusinessForm";
 import {
   fetchCurrentOrganization,
@@ -59,11 +59,8 @@ export default async function BusinessSettingsPage() {
   const csrfToken = cookies().get("qr_csrftoken")?.value ?? null;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <header className="flex items-end gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Building2 className="h-5 w-5" aria-hidden />
-        </span>
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">
             Ayarlar
@@ -71,12 +68,14 @@ export default async function BusinessSettingsPage() {
           <h1 className="font-heading text-2xl font-bold text-text">
             İşletme bilgileri
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             Müşterilerin göreceği iletişim ve adres bilgileri.
             Değişiklikler anında yayına yansır.
           </p>
         </div>
       </header>
+
+      <SettingsNav current="/admin/business" />
 
       {orgError || !organization ? (
         <AdminErrorState

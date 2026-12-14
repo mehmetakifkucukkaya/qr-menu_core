@@ -78,26 +78,25 @@ export default async function CustomersListPage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-end gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Users className="h-5 w-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Müşteriler
-            </p>
-            <h1 className="font-heading text-2xl font-bold text-text">
-              Müşteri Yönetimi
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
-              İşletmenizden sipariş veren veya sadakat puanı kazanan
-              müşteriler. Bir satıra tıklayarak detay sayfasından puan
-              ayarlaması yapabilirsiniz.
-            </p>
-          </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Operasyon
+          </p>
+          <h1 className="font-heading text-2xl font-bold text-text">
+            Müşteri Yönetimi
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            İşletmenizden sipariş veren veya sadakat puanı kazanan
+            müşteriler. Bir satıra tıklayarak detay sayfasından puan
+            ayarlaması yapabilirsiniz.
+          </p>
         </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted">
+          <Users className="h-3.5 w-3.5" aria-hidden />
+          {count} müşteri
+        </span>
       </header>
 
       {loadError ? (

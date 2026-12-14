@@ -32,14 +32,11 @@ export function CustomerAdminList({
     <div className="flex flex-col gap-4">
       <form
         method="get"
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm"
+        className="flex flex-wrap items-end gap-3 rounded-2xl bg-surface p-3 shadow-card ring-1 ring-border/60"
         aria-label="Müşteri arama"
       >
-        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted">
-          <Search className="h-3.5 w-3.5" aria-hidden />
-          Arama
-        </div>
-        <div className="min-w-[16rem] flex-1">
+        <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs text-muted">
+          E-posta, ad veya telefon
           {/* A plain uncontrolled input, not `FormField`: that one is a
               Client Component and needs an `onChange` function, which a
               Server Component cannot pass down. Next rejected the page with
@@ -50,29 +47,29 @@ export function CustomerAdminList({
             type="search"
             name="search"
             defaultValue={searchQuery}
-            placeholder="E-posta, ad veya telefon ile ara"
-            aria-label="Müşteri ara"
-            className="h-11 w-full rounded-xl border border-input bg-surface px-4 text-base text-text placeholder:text-outline transition-[border-color,box-shadow] duration-200 hover:border-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 sm:text-sm"
+            placeholder="Örn. Deniz veya +90 555"
+            className="min-h-11 rounded-xl border border-input bg-surface px-3 text-base text-text placeholder:text-outline focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
           />
-        </div>
+        </label>
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary"
         >
+          <Search className="h-4 w-4" aria-hidden />
           Ara
         </button>
         {searchQuery ? (
           <Link
             href="/admin/customers"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
           >
-            <X className="h-3 w-3" aria-hidden />
+            <X className="h-4 w-4" aria-hidden />
             Temizle
           </Link>
         ) : null}
       </form>
 
-      <div className="flex items-center justify-between rounded-md bg-background px-3 py-1.5 text-xs text-muted">
+      <div className="flex items-center justify-between rounded-2xl bg-surface-low px-4 py-2.5 text-xs text-muted">
         <span>
           <b className="text-text">{count}</b> müşteri listeleniyor
           {searchQuery ? (

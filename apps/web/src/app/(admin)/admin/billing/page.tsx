@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import { AdminErrorState } from "@/app/(admin)/_components/ErrorState";
+import { SettingsNav } from "@/app/(admin)/_components/SettingsNav";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import {
@@ -139,22 +140,17 @@ export default async function BillingPage() {
     <Container size="lg" as="div" className="flex flex-col gap-6">
       {/* ─── Header ─────────────────────────────────────────────────── */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-end gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <CreditCard className="h-5 w-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Yönetim
-            </p>
-            <h1 className="font-heading text-2xl font-bold text-text">
-              Plan & Limitler
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
-              İşletmenizin aktif paketini, özellik bayraklarını ve aylık
-              kullanım sayaçlarını yönetin.
-            </p>
-          </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Ayarlar
+          </p>
+          <h1 className="font-heading text-2xl font-bold text-text">
+            Plan & Limitler
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            İşletmenizin aktif paketini, özellik bayraklarını ve aylık
+            kullanım sayaçlarını yönetin.
+          </p>
         </div>
         {plan ? (
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
@@ -163,6 +159,8 @@ export default async function BillingPage() {
           </span>
         ) : null}
       </header>
+
+      <SettingsNav current="/admin/billing" />
 
       {/* ─── Section A: Active plan + edit form ─────────────────────── */}
       <Card>
