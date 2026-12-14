@@ -88,7 +88,7 @@ test.describe.serial("roles and team", () => {
 
     // A kitchen tablet gets the kitchen's own frame - the business, the time, a
     // way out - and no menu to wander off into.
-    await expect(page.getByRole("heading", { level: 1, name: "Mutfak Ekranı" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mutfak Panosu" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Admin navigasyonu" })).toHaveCount(0);
     await expect(page.getByText("Modern Cafe").first()).toBeVisible();
     await expect(page.getByText(/^\d{2}:\d{2}$/).first()).toBeVisible();

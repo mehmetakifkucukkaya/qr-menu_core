@@ -76,7 +76,7 @@ const anywhere = (page: Page, orderNumber: string) => page.getByRole("article").
 async function openKitchen(page: Page) {
   await loginAsAdmin(page);
   await page.goto("/admin/kitchen");
-  await expect(page.getByRole("heading", { level: 1, name: "Mutfak Ekranı" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mutfak Panosu" })).toBeVisible();
 }
 
 test.describe.serial("kitchen screen", () => {
