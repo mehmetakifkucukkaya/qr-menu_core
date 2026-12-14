@@ -18,8 +18,8 @@ import { logoutCustomerAction } from "../_actions/auth";
 interface LogoutButtonProps {
   /** Optional label override (default "Çıkış"). */
   label?: string;
-  /** Variant — "compact" for inline header, "block" for the dashboard card. */
-  variant?: "compact" | "block";
+  /** Variant — "compact" for inline header, "block" for the dashboard card, "nav" for the bottom bar. */
+  variant?: "compact" | "block" | "nav";
 }
 
 export function LogoutButton({ label = "Çıkış", variant = "compact" }: LogoutButtonProps) {
@@ -41,6 +41,25 @@ export function LogoutButton({ label = "Çıkış", variant = "compact" }: Logou
       }
     });
   };
+
+  if (variant === "nav") {
+    return (
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={pending}
+        aria-label={confirming ? "Onayla: çıkış yap" : "Çıkış yap"}
+        className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 text-xs font-semibold transition ${
+          confirming
+            ? "bg-danger-soft text-danger"
+            : "text-danger hover:bg-danger-soft"
+        }`}
+      >
+        <LogOut className="h-5 w-5" aria-hidden />
+        {pending ? "Çıkılıyor…" : confirming ? "Emin misiniz?" : label}
+      </button>
+    );
+  }
 
   if (variant === "block") {
     return (

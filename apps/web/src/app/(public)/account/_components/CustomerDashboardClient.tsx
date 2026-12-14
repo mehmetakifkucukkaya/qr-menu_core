@@ -7,16 +7,31 @@
  * pre-fetched on the server so child components can read them without
  * their own fetch. We also include a profile-edit island so the name /
  * phone update goes through a server action.
+ *
+ * Layout follows the reference design: the loyalty balance is the dark
+ * card at the top, the account details are a list of rows with icons, and
+ * the recent orders read like a timeline.
  */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Crown, Edit3, Loader2, Receipt } from "lucide-react";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  Edit3,
+  Loader2,
+  Mail,
+  Phone,
+  Receipt,
+  User,
+} from "lucide-react";
 
 import { useCustomerStore } from "@/lib/customer-store";
 import { updateCustomerProfile } from "@/lib/api-account";
-import type { CustomerProfile } from "@/types/account";
+import { formatPrice } from "@/lib/format";
+import type { CustomerProfile, PublicLoyaltySettings } from "@/types/account";
 
 interface CustomerDashboardClientProps {
   initialProfile: CustomerProfile;
@@ -31,30 +46,54 @@ interface CustomerDashboardClientProps {
     total_amount: string;
     currency: string;
     placed_at: string;
+    table_number?: string;
+    item_count?: number;
   }>;
+  /** The business' loyalty rules — the progress bar needs the threshold. */
+  loyaltySettings?: PublicLoyaltySettings | null;
 }
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Beklemede",
+  confirmed: "Onaylandı",
+  preparing: "Hazırlanıyor",
+  ready: "Hazır",
+  delivered: "Teslim edildi",
+  cancelled: "İptal edildi",
+};
+
+const STATUS_DOT: Record<string, string> = {
+  pending: "bg-warning",
+  confirmed: "bg-primary",
+  preparing: "bg-primary",
+  ready: "bg-success",
+  delivered: "bg-success",
+  cancelled: "bg-danger",
+};
 
 export function CustomerDashboardClient({
   initialProfile,
   recentOrders,
+  loyaltySettings,
 }: CustomerDashboardClientProps) {
   const profile = useCustomerStore((s) => s.profile) ?? initialProfile;
   const loyalty = useCustomerStore((s) => s.loyalty);
   const setProfile = useCustomerStore((s) => s.setProfile);
 
   return (
-    <div className="space-y-6">
-      <ProfileCard
-        profile={profile}
-        onProfileChange={(next) => setProfile(next)}
-      />
-
+    <div className="space-y-4">
       {loyalty ? (
         <LoyaltySummaryCard
           balance={loyalty.balance}
           organizationName={loyalty.organization.name}
+          settings={loyaltySettings ?? null}
         />
       ) : null}
+
+      <ProfileCard
+        profile={profile}
+        onProfileChange={(next) => setProfile(next)}
+      />
 
       <RecentOrdersCard recentOrders={recentOrders} />
     </div>
@@ -121,18 +160,16 @@ function ProfileCard({
   };
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
       <header className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-base font-bold text-text">
-          Profilim
-        </h2>
+        <h2 className="font-heading text-lg font-bold text-text">Hesap bilgileri</h2>
         {editing ? (
           <div className="flex gap-2">
             <button
               type="button"
               onClick={cancelEdit}
               disabled={pending}
-              className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+              className="inline-flex min-h-9 items-center rounded-full border border-border bg-surface px-3 text-sm font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
             >
               Vazgeç
             </button>
@@ -140,10 +177,10 @@ function ProfileCard({
               type="button"
               onClick={handleSave}
               disabled={pending}
-              className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-60"
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-60"
             >
               {pending ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : null}
               Kaydet
             </button>
@@ -152,49 +189,67 @@ function ProfileCard({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
           >
-            <Edit3 className="h-3 w-3" aria-hidden />
+            <Edit3 className="h-4 w-4" aria-hidden />
             Düzenle
           </button>
         )}
       </header>
-      <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Email" value={profile.email} readOnly />
-        {editing ? (
-          <FieldInput
-            label="Ad Soyad"
-            value={fullName}
-            onChange={setFullName}
-            placeholder="Ad Soyad"
-            autoComplete="name"
-            maxLength={120}
-          />
-        ) : (
-          <Field label="Ad Soyad" value={profile.full_name || "—"} />
-        )}
-        {editing ? (
-          <FieldInput
-            label="Telefon"
-            value={phone}
-            onChange={setPhone}
-            placeholder="+90 5xx xxx xx xx"
-            type="tel"
-            autoComplete="tel"
-            maxLength={20}
-          />
-        ) : (
-          <Field label="Telefon" value={profile.phone || "—"} />
-        )}
-        <Field
-          label="Üyelik tarihi"
-          value={new Date(profile.created_at).toLocaleDateString("tr-TR")}
-        />
+
+      <dl className="mt-3 divide-y divide-border">
+        <Row icon={<User className="h-5 w-5" aria-hidden />} label="Ad Soyad">
+          {editing ? (
+            <input
+              id="profile-full-name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Ad Soyad"
+              autoComplete="name"
+              maxLength={120}
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-text placeholder:text-outline focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
+            />
+          ) : (
+            <span className="block truncate text-base text-text">
+              {profile.full_name || "—"}
+            </span>
+          )}
+        </Row>
+
+        <Row icon={<Phone className="h-5 w-5" aria-hidden />} label="Telefon">
+          {editing ? (
+            <input
+              id="profile-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+90 5xx xxx xx xx"
+              autoComplete="tel"
+              maxLength={20}
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-text placeholder:text-outline focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
+            />
+          ) : (
+            <span className="block truncate text-base text-text">
+              {profile.phone || "—"}
+            </span>
+          )}
+        </Row>
+
+        <Row icon={<Mail className="h-5 w-5" aria-hidden />} label="E-posta">
+          <span className="block truncate text-base text-text">{profile.email}</span>
+        </Row>
+
+        <Row icon={<Receipt className="h-5 w-5" aria-hidden />} label="Üyelik tarihi">
+          <span className="block text-base text-text">
+            {new Date(profile.created_at).toLocaleDateString("tr-TR")}
+          </span>
+        </Row>
       </dl>
+
       {error ? (
         <p
           role="alert"
-          className="mt-3 inline-flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-text"
+          className="mt-3 inline-flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-text"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
           <span>{error}</span>
@@ -203,7 +258,7 @@ function ProfileCard({
       {success ? (
         <p
           role="status"
-          className="mt-3 inline-flex items-center gap-2 rounded-md border border-success/30 bg-success-soft px-3 py-2 text-xs text-success"
+          className="mt-3 inline-flex items-center gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2 text-sm text-success"
         >
           <CheckCircle2 className="h-4 w-4" aria-hidden />
           Profil güncellendi.
@@ -213,55 +268,22 @@ function ProfileCard({
   );
 }
 
-function Field({ label, value, readOnly }: { label: string; value: string; readOnly?: boolean }) {
-  return (
-    <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-        {label}
-      </dt>
-      <dd
-        className={`mt-1 truncate text-sm text-text ${readOnly ? "font-mono" : ""}`}
-        title={value}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function FieldInput({
+function Row({
+  icon,
   label,
-  value,
-  onChange,
-  placeholder,
-  type = "text",
-  autoComplete,
-  maxLength,
+  children,
 }: {
+  icon: React.ReactNode;
   label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  type?: "text" | "tel";
-  autoComplete?: string;
-  maxLength?: number;
+  children: React.ReactNode;
 }) {
-  const id = `profile-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
-    <div>
-      <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-        {label}
-      </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        maxLength={maxLength}
-        className="mt-1 w-full rounded-xl border border-input bg-surface px-3 py-1.5 text-base sm:text-sm text-text placeholder:text-outline focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
-      />
+    <div className="flex items-center gap-3 py-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+        {icon}
+      </span>
+      <dt className="w-28 shrink-0 text-sm text-muted">{label}</dt>
+      <dd className="min-w-0 flex-1 text-right">{children}</dd>
     </div>
   );
 }
@@ -273,33 +295,72 @@ function FieldInput({
 function LoyaltySummaryCard({
   balance,
   organizationName,
+  settings,
 }: {
   balance: number;
   organizationName: string;
+  settings: PublicLoyaltySettings | null;
 }) {
+  const threshold = settings?.min_points_to_redeem ?? 0;
+  const progress =
+    threshold > 0 ? Math.min(100, Math.round((balance / threshold) * 100)) : null;
+
   return (
-    <section className="rounded-xl border border-warning/30 bg-warning-soft p-4 shadow-sm">
-      <div className="flex items-center gap-2">
-        <Crown className="h-5 w-5 text-warning" aria-hidden />
-        <h2 className="font-heading text-base font-bold text-warning">
-          Sadakat Puanlarım
-        </h2>
+    <section className="overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
+            Sadakat Puanı
+          </p>
+          <p className="mt-1 font-heading text-4xl font-bold tabular-nums">
+            {balance.toLocaleString("tr-TR")}
+            <span className="ml-1 text-lg font-semibold">puan</span>
+          </p>
+          <p className="mt-1 truncate text-sm text-primary-foreground/80">
+            {organizationName}
+          </p>
+        </div>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-foreground/15">
+          <Award className="h-6 w-6" aria-hidden />
+        </span>
       </div>
-      <p className="mt-1 text-xs text-warning">
-        {organizationName}
-      </p>
-      <p className="mt-3 font-heading text-3xl font-bold tabular-nums text-warning">
-        {balance.toLocaleString("tr-TR")}{" "}
-        <span className="text-base font-semibold text-warning">puan</span>
-      </p>
-      <div className="mt-4 flex items-center gap-2">
-        <Link
-          href="/account/loyalty"
-          className="inline-flex items-center justify-center rounded-full bg-warning px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-warning/90 focus:outline-none focus:ring-2 focus:ring-warning focus:ring-offset-2"
-        >
-          Puan geçmişim
-        </Link>
-      </div>
+
+      {progress !== null ? (
+        <>
+          <div
+            className="mt-4 h-2 w-full overflow-hidden rounded-full bg-primary-foreground/25"
+            role="progressbar"
+            aria-valuenow={Math.min(balance, threshold)}
+            aria-valuemin={0}
+            aria-valuemax={threshold}
+            aria-label="Puan ilerlemesi"
+          >
+            <div
+              className="h-full rounded-full bg-primary-foreground"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-primary-foreground/85">
+            <span className="tabular-nums">
+              {balance >= threshold
+                ? `${threshold} puana ulaşıldı`
+                : `${balance} / ${threshold} puan`}
+            </span>
+            <span>
+              {balance >= threshold
+                ? "Puanınızı kullanabilirsiniz"
+                : `İndirim için ${threshold - balance} puan kaldı`}
+            </span>
+          </div>
+        </>
+      ) : null}
+
+      <Link
+        href="/account/loyalty"
+        className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary-foreground px-4 text-sm font-bold text-primary transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary-foreground/60"
+      >
+        Puan geçmişim
+      </Link>
     </section>
   );
 }
@@ -314,23 +375,18 @@ function RecentOrdersCard({
   recentOrders: CustomerDashboardClientProps["recentOrders"];
 }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
       <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Receipt className="h-4 w-4 text-muted" aria-hidden />
-          <h2 className="font-heading text-base font-bold text-text">
-            Son Siparişlerim
-          </h2>
-        </div>
+        <h2 className="font-heading text-lg font-bold text-text">Siparişler</h2>
         <Link
           href="/account/orders"
-          className="text-xs font-semibold text-primary transition hover:text-primary/80"
+          className="text-sm font-semibold uppercase tracking-wider text-muted transition hover:text-primary"
         >
-          Tümünü gör →
+          Önizleme
         </Link>
       </header>
       {recentOrders.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3 text-base text-muted">
           Henüz sipariş vermediniz.{" "}
           <Link href="/" className="font-medium text-primary hover:underline">
             Menüden başlayın
@@ -340,30 +396,29 @@ function RecentOrdersCard({
       ) : (
         <ol className="mt-3 divide-y divide-border">
           {recentOrders.slice(0, 5).map((o) => (
-            <li
-              key={o.id}
-              className="flex items-center justify-between gap-3 py-2 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium text-text">
-                  #{o.order_number}
-                </p>
-                <p className="truncate text-xs text-muted">
-                  {new Date(o.placed_at).toLocaleDateString("tr-TR", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="font-semibold tabular-nums text-text">
-                  {o.total_amount} {o.currency}
-                </p>
-                <p className="text-[10px] uppercase tracking-wider text-muted">
-                  {o.status}
-                </p>
-              </div>
+            <li key={o.id} className="py-3">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-text">
+                <span
+                  aria-hidden
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT[o.status] ?? "bg-muted"}`}
+                />
+                <span className="tabular-nums">{o.order_number}</span>
+                <span className="text-muted">·</span>
+                <span>{STATUS_LABEL[o.status] ?? o.status}</span>
+                <span className="text-muted">·</span>
+                <span className="tabular-nums">
+                  {formatPrice(o.total_amount, o.currency)}
+                </span>
+              </p>
+              <p className="mt-0.5 pl-[1.125rem] text-sm text-muted">
+                {new Date(o.placed_at).toLocaleDateString("tr-TR", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                })}
+                {o.table_number ? ` · Masa ${o.table_number}` : ""}
+                {o.item_count ? ` · ${o.item_count} ürün` : ""}
+              </p>
             </li>
           ))}
         </ol>

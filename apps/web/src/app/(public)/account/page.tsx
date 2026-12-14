@@ -13,6 +13,7 @@ import {
   fetchCustomerLoyalty,
   fetchCustomerOrders,
   fetchCustomerProfile,
+  fetchPublicLoyaltySettings,
 } from "@/lib/api-account";
 
 import { AccountShell } from "./_components/AccountShell";
@@ -46,7 +47,7 @@ export default async function AccountDashboardPage({
     cookieHeader,
   });
 
-  const [loyalty, orders] = await Promise.all([
+  const [loyalty, orders, loyaltySettings] = await Promise.all([
     fetchCustomerLoyalty(orgSlug, { internal: true, cookieHeader }).catch(
       () => null,
     ),
@@ -54,6 +55,9 @@ export default async function AccountDashboardPage({
       { page: 1 },
       { internal: true, cookieHeader },
     ).catch(() => ({ count: 0, next: null, previous: null, results: [] })),
+    fetchPublicLoyaltySettings(orgSlug, { internal: true, cookieHeader }).catch(
+      () => null,
+    ),
   ]);
 
   return (
@@ -69,7 +73,10 @@ export default async function AccountDashboardPage({
           total_amount: o.total_amount,
           currency: o.currency,
           placed_at: o.placed_at,
+          table_number: o.table_number,
+          item_count: o.items.reduce((sum, it) => sum + it.quantity, 0),
         }))}
+        loyaltySettings={loyaltySettings}
       />
     </AccountShell>
   );

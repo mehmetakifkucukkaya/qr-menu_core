@@ -122,7 +122,7 @@ function OrderRow({ order }: { order: CustomerOrderHistoryItem }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-text">
-              #{order.order_number}
+              {order.order_number}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${STATUS_TONE[order.status]}`}

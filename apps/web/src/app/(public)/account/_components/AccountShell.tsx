@@ -5,9 +5,10 @@
  *   1. Reads the customer cookie and fetches the live profile to
  *      confirm the session is still valid. A stale cookie bounces to
  *      /account/login just like a missing one.
- *   2. Renders a sticky top bar with the customer email + a logout
- *      button (server-action wired) + an optional CTA (e.g. "Sipariş ver").
- *   3. Renders the page contents (children).
+ *   2. Renders a sticky top bar with the customer's initials, name and email
+ *      + an optional CTA (e.g. "Sipariş ver").
+ *   3. Renders the page contents (children) and the bottom navigation, which
+ *      is what a customer on a phone actually reaches for.
  *
  * Used directly by each protected page (dashboard / orders / loyalty);
  * there is no (public)/account/layout.tsx so the login + verify pages
@@ -20,7 +21,7 @@ import { cookies } from "next/headers";
 
 import { fetchCustomerProfileOrNull } from "@/lib/api-account";
 
-import { LogoutButton } from "./LogoutButton";
+import { AccountBottomNav } from "./AccountBottomNav";
 
 interface AccountShellProps {
   children: React.ReactNode;
@@ -38,6 +39,14 @@ function readCookieHeader(): string {
     .join("; ");
 }
 
+/** "Deniz Yılmaz" -> "DY"; no name -> the first letter of the email. */
+function initialsOf(fullName: string, email: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return (email.trim()[0] ?? "?").toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export async function AccountShell({ children, brandExtra }: AccountShellProps) {
   const profile = await fetchCustomerProfileOrNull({
     internal: true,
@@ -47,38 +56,35 @@ export async function AccountShell({ children, brandExtra }: AccountShellProps) 
     redirect("/account/login");
   }
 
+  const initials = initialsOf(profile.full_name ?? "", profile.email);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-24">
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Link
             href="/account"
-            className="flex min-w-0 items-center gap-2"
+            className="flex min-w-0 flex-1 items-center gap-3"
             aria-label="Hesabım anasayfası"
           >
             <span
               aria-hidden
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft font-heading text-sm font-bold text-primary"
             >
-              👤
+              {initials}
             </span>
-            <span className="truncate font-heading text-sm font-semibold text-text sm:text-base">
-              Hesabım
+            <span className="min-w-0">
+              <span className="block truncate font-heading text-base font-bold text-text">
+                {profile.full_name || "Misafir"}
+              </span>
+              <span className="block truncate text-xs text-muted">{profile.email}</span>
             </span>
           </Link>
-          <div className="flex shrink-0 items-center gap-3">
-            <span
-              className="hidden truncate text-xs text-muted sm:inline"
-              title={profile.email}
-            >
-              {profile.email}
-            </span>
-            {brandExtra}
-            <LogoutButton />
-          </div>
+          {brandExtra}
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-2xl px-4 py-5">{children}</main>
+      <AccountBottomNav />
     </div>
   );
 }
