@@ -40,10 +40,18 @@ const PRIMARY_CLASS: Record<KitchenCardStatus, string> = {
   ready: "bg-success text-background",
 };
 
+/** The bar on the left of the card repeats that step; the kitchen palette says the same thing. */
+const ACCENT_CLASS: Record<KitchenCardStatus, string> = {
+  pending: "bg-warning",
+  confirmed: "bg-warning",
+  preparing: "bg-primary",
+  ready: "bg-success",
+};
+
 const AGE_CLASS: Record<AgeTone, string> = {
-  ok: "text-muted",
-  warn: "text-warning",
-  late: "text-danger",
+  ok: "border-border bg-surface-high text-muted",
+  warn: "border-warning bg-warning-soft text-warning",
+  late: "border-danger bg-danger-soft text-danger",
 };
 
 /** Colour is never the only signal: a late order says so in words as well. */
@@ -75,27 +83,21 @@ export function KitchenCard({
       data-status={card.status}
       onClick={() => onTouch(card)}
       className={clsx(
-        "flex flex-col gap-3 rounded-2xl border-2 bg-surface p-4",
+        "relative flex flex-col gap-3 overflow-hidden rounded-2xl border-2 bg-surface p-4 pl-5",
         isNew ? "kitchen-card-alert border-warning" : "border-border",
       )}
     >
-      <header className="flex flex-col gap-1.5">
+      {/* The step this order is in, as a bar down its left edge. */}
+      <span aria-hidden className={clsx("absolute inset-y-0 left-0 w-1.5", ACCENT_CLASS[card.status])} />
+
+      <header className="flex flex-col gap-2">
         {/* Two rows, so a long table name wraps instead of squeezing the number. */}
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="shrink-0 text-4xl font-black leading-none tabular-nums text-text">{cardTitle(card)}</p>
-          <p className="min-w-0 break-words text-right text-3xl font-bold leading-tight text-text">
-            {tableLabel(card)}
-          </p>
-        </div>
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 break-words text-base text-muted">
-            {card.order_number}
-            {card.customer_name ? ` · ${card.customer_name}` : ""}
-          </p>
+          <p className="shrink-0 text-4xl font-black leading-none tabular-nums text-text">{cardTitle(card)}</p>
           <p
             data-tone={tone}
             className={clsx(
-              "inline-flex shrink-0 items-center gap-1.5 text-xl font-bold tabular-nums",
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-lg font-bold tabular-nums",
               AGE_CLASS[tone],
             )}
           >
@@ -104,6 +106,13 @@ export function KitchenCard({
               {AGE_WORDS[tone]}
               {formatAge(ageSeconds)}
             </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <p className="text-xl font-bold text-secondary">{tableLabel(card)}</p>
+          <p className="min-w-0 break-words text-base text-muted">
+            {card.order_number}
+            {card.customer_name ? ` · ${card.customer_name}` : ""}
           </p>
         </div>
       </header>
@@ -146,7 +155,7 @@ export function KitchenCard({
               </ul>
             ) : null}
             {item.notes ? (
-              <p className="ml-[4.25rem] mt-1.5 break-words rounded-lg bg-warning-soft px-3 py-1.5 text-lg font-semibold text-warning">
+              <p className="ml-[4.25rem] mt-1.5 break-words text-lg font-semibold italic text-warning">
                 {item.notes}
               </p>
             ) : null}
@@ -161,14 +170,23 @@ export function KitchenCard({
         </p>
       ) : null}
 
-      <footer className="mt-auto flex flex-col gap-2 pt-1">
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-lg border-2 border-danger bg-danger-soft px-3 py-2 text-base font-semibold text-danger"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <footer className="mt-auto flex flex-nowrap items-stretch gap-2 pt-1">
         <button
           type="button"
           disabled={busy}
           aria-busy={busy || undefined}
           onClick={() => onAdvance(card, action.to)}
           className={clsx(
-            "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-xl font-bold transition active:scale-[0.98] disabled:opacity-60",
+            "inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-lg font-bold leading-tight transition active:scale-[0.98] disabled:opacity-60",
             PRIMARY_CLASS[card.status],
           )}
         >
@@ -180,18 +198,10 @@ export function KitchenCard({
             type="button"
             disabled={busy}
             onClick={() => onCancel(card)}
-            className="min-h-12 w-full rounded-xl border-2 border-danger px-4 text-lg font-semibold text-danger transition active:scale-[0.98] disabled:opacity-60"
+            className="min-h-14 shrink-0 rounded-xl border-2 border-danger px-3 text-base font-semibold text-danger transition active:scale-[0.98] disabled:opacity-60"
           >
             İptal
           </button>
-        ) : null}
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border-2 border-danger bg-danger-soft px-3 py-2 text-base font-semibold text-danger"
-          >
-            {error}
-          </p>
         ) : null}
       </footer>
     </article>

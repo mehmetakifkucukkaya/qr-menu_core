@@ -1,8 +1,14 @@
 import { cookies } from "next/headers";
 
-import { fetchKitchenBoard, isPlanBlocked } from "@/lib/api-admin";
+import {
+  fetchCurrentOrganization,
+  fetchCurrentUser,
+  fetchKitchenBoard,
+  isPlanBlocked,
+} from "@/lib/api-admin";
 import type { KitchenBoard as KitchenBoardData } from "@/lib/kitchen-board";
 
+import { logoutAction } from "../../_actions/auth";
 import { KitchenBoard } from "./_components/KitchenBoard";
 import { PlanBlockedNotice } from "./_components/PlanBlockedNotice";
 
@@ -14,6 +20,10 @@ export const revalidate = 0;
  * /admin/kitchen - the kitchen screen. The server draws the first board so the
  * tablet shows orders at once; from then on `KitchenBoard` keeps itself fresh
  * with a poll of its own (see SPEC_PILOT_READINESS 5.5).
+ *
+ * The screen draws its own full-screen frame (top bar, columns, bottom strip),
+ * so the admin layout leaves it alone instead of wrapping it in the kitchen
+ * shell.
  */
 export default async function KitchenPage() {
   const jar = cookies();
@@ -39,9 +49,36 @@ export default async function KitchenPage() {
     // poll gets through.
   }
 
+  // The venue's name for the top bar; not worth failing the screen over.
+  let businessName = "İşletmem";
+  try {
+    const org = await fetchCurrentOrganization({ internal: true, cookieHeader });
+    businessName = org.name || businessName;
+  } catch {
+    // Best-effort: the board works without a name.
+  }
+
+  // A kitchen tablet gets the screen's own full-screen frame; anyone else
+  // (an owner on the desktop) sees the board inside the admin shell.
+  let frame: "standalone" | "embedded" = "embedded";
+  try {
+    const user = await fetchCurrentUser({ internal: true, cookieHeader });
+    frame = user.membership_role === "kitchen" ? "standalone" : "embedded";
+  } catch {
+    // The layout has already refused an invalid session; stay embedded.
+  }
+
   if (planBlocked) {
     return <PlanBlockedNotice message={planMessage || undefined} />;
   }
 
-  return <KitchenBoard initialBoard={initialBoard} csrfToken={csrfToken} />;
+  return (
+    <KitchenBoard
+      initialBoard={initialBoard}
+      csrfToken={csrfToken}
+      businessName={businessName}
+      logoutAction={logoutAction}
+      frame={frame}
+    />
+  );
 }

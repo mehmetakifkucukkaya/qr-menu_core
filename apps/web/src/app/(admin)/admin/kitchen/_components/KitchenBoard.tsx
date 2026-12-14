@@ -21,6 +21,7 @@ import { useBoardPolling } from "@/lib/use-board-polling";
 import { CancelDialog } from "./CancelDialog";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { KitchenCard } from "./KitchenCard";
+import { KitchenTopBar } from "./KitchenTopBar";
 import { LiveStatus } from "./LiveStatus";
 import { PlanBlockedNotice } from "./PlanBlockedNotice";
 import { ServiceControls } from "./ServiceControls";
@@ -30,14 +31,34 @@ export interface KitchenBoardProps {
   initialBoard: KitchenBoardData | null;
   /** The signed-in session's CSRF token, for the status changes. */
   csrfToken: string | null;
+  /** The venue whose kitchen this is (shown in the top bar and the bottom strip). */
+  businessName?: string;
+  /** Logout form action: a server-issued POST. */
+  logoutAction?: (formData: FormData) => void;
+  /**
+   * `standalone` is the kitchen tablet's own full-screen frame (top bar,
+   * columns, bottom strip). `embedded` puts the board inside the admin shell
+   * — for an owner who opens it on the desktop.
+   */
+  frame?: "standalone" | "embedded";
 }
 
 /** The colour on top of a column says what stage it is. */
 const COLUMN_ACCENT: Record<ColumnKey, string> = {
-  new: "border-warning",
-  preparing: "border-primary",
-  ready: "border-success",
+  new: "text-warning",
+  preparing: "text-primary",
+  ready: "text-success",
 };
+
+/** The column's own badge: same colour, so the number carries the meaning too. */
+const COLUMN_BADGE: Record<ColumnKey, string> = {
+  new: "bg-warning-soft text-warning",
+  preparing: "bg-primary-soft text-primary",
+  ready: "bg-success-soft text-success",
+};
+
+/** Without a session action there is nothing to sign out with (tests, mostly). */
+const NO_LOGOUT = () => {};
 
 function fetchBoard(signal: AbortSignal): Promise<KitchenBoardData> {
   return fetchKitchenBoard({ signal });
@@ -73,13 +94,20 @@ function problemOf(error: unknown): string {
  * (once "Servisi başlat" was tapped) until somebody touches its card; when the
  * connection drops the last good orders stay and a strip says so.
  */
-export function KitchenBoard({ initialBoard, csrfToken }: KitchenBoardProps) {
+export function KitchenBoard({
+  initialBoard,
+  csrfToken,
+  businessName = "İşletmem",
+  logoutAction,
+  frame = "standalone",
+}: KitchenBoardProps) {
   const polling = useBoardPolling<KitchenBoardData>({ fetchBoard, initialData: initialBoard });
   const now = useNow();
   const [alerts, setAlerts] = useState<AlertState>({ known: null, alerts: new Set() });
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [cancelling, setCancelling] = useState<KitchenCardData | null>(null);
+  const [serviceRunning, setServiceRunning] = useState(false);
 
   const board = polling.data;
   const { refreshNow } = polling;
@@ -137,77 +165,133 @@ export function KitchenBoard({ initialBoard, csrfToken }: KitchenBoardProps) {
   if (isPlanBlocked(polling.lastError)) {
     const message = polling.lastError instanceof Error ? polling.lastError.message : "";
     return (
-      <div className="kitchen-dark flex flex-col gap-4 rounded-3xl bg-background p-4 text-text sm:p-6">
+      <div className="kitchen-dark flex min-h-dvh flex-col gap-4 bg-background p-4 text-text sm:p-6">
         <PlanBlockedNotice message={message || undefined} />
       </div>
     );
   }
 
+  const waiting = board?.counts.new ?? 0;
+  const standalone = frame === "standalone";
+
   return (
-    <div className="kitchen-dark flex flex-col gap-4 rounded-3xl bg-background p-4 text-text sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Mutfak Ekranı</h1>
-          <div className="mt-1">
-            <LiveStatus failures={polling.failures} lastUpdateMs={polling.lastSuccessAtMs} />
+    <div className="kitchen-dark flex min-h-dvh flex-col bg-background text-text">
+      {standalone ? (
+        <KitchenTopBar
+          businessName={businessName}
+          logoutAction={logoutAction ?? NO_LOGOUT}
+          failures={polling.failures}
+          lastUpdateMs={polling.lastSuccessAtMs}
+          alertActive={alerts.alerts.size > 0}
+          onServiceChange={setServiceRunning}
+        />
+      ) : null}
+
+      <main id="main-content" className="flex-1 px-3 py-4 sm:px-6 sm:py-5">
+        {standalone ? null : (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="font-heading text-2xl font-bold text-text">Mutfak Panosu</h1>
+              <LiveStatus failures={polling.failures} lastUpdateMs={polling.lastSuccessAtMs} />
+            </div>
+            <ServiceControls
+              alertActive={alerts.alerts.size > 0}
+              onServiceChange={setServiceRunning}
+              hint={false}
+            />
           </div>
+        )}
+
+        <ConnectionBanner
+          failures={polling.failures}
+          lastUpdateMs={polling.lastSuccessAtMs}
+          sessionEnded={sessionEnded}
+        />
+
+        {board === null ? (
+          <p className="py-16 text-center text-2xl text-muted">Siparişler yükleniyor…</p>
+        ) : (
+          <>
+            {board.truncated ? (
+              <p className="mb-4 rounded-2xl border-2 border-warning bg-warning-soft px-4 py-3 text-lg font-semibold text-warning">
+                Yalnızca en eski {COLUMN_KEYS.reduce((n, key) => n + board.columns[key].length, 0)} sipariş
+                gösteriliyor (toplam {COLUMN_KEYS.reduce((n, key) => n + board.counts[key], 0)}).
+              </p>
+            ) : null}
+            <div className="grid items-start gap-4 lg:grid-cols-3">
+              {COLUMN_KEYS.map((key) => (
+                <section
+                  key={key}
+                  aria-label={COLUMN_TITLES[key]}
+                  className="flex min-w-0 flex-col gap-3 rounded-2xl border-2 border-border bg-surface-low p-3"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b-2 border-border px-1 pb-3">
+                    <h2
+                      className={`flex w-full items-center justify-between gap-3 text-xl font-bold uppercase tracking-wider ${COLUMN_ACCENT[key]}`}
+                    >
+                      <span>{COLUMN_TITLES[key]}</span>
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-lg font-bold tabular-nums ${COLUMN_BADGE[key]}`}
+                      >
+                        {board.counts[key]}
+                      </span>
+                    </h2>
+                  </div>
+                  {board.columns[key].length === 0 ? (
+                    <p className="rounded-2xl border-2 border-dashed border-border-strong px-4 py-8 text-center text-lg text-muted">
+                      Sipariş yok
+                    </p>
+                  ) : (
+                    board.columns[key].map((card) => (
+                      <KitchenCard
+                        key={card.id}
+                        card={card}
+                        ageSeconds={ageOf(card)}
+                        isNew={alerts.alerts.has(card.id)}
+                        busy={busy.has(card.id)}
+                        error={problems[card.id] ?? null}
+                        onTouch={touch}
+                        onAdvance={(target, to) => void send(target, to)}
+                        onCancel={setCancelling}
+                      />
+                    ))
+                  )}
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* The bottom strip: what is waiting, and whether the bell is armed. */}
+      {standalone ? (
+        <footer className="sticky bottom-0 z-nav flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-border bg-surface px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full border-2 border-warning bg-warning-soft px-3 py-1 text-base font-bold text-warning">
+            {waiting} bekleyen
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-primary-soft px-3 py-1 text-base font-bold text-primary">
+            {board?.counts.preparing ?? 0} hazırlanıyor
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border-2 border-success bg-success-soft px-3 py-1 text-base font-bold text-success">
+            {board?.counts.ready ?? 0} hazır
+          </span>
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border-2 px-3 py-1 text-base font-bold ${
+              serviceRunning
+                ? "border-success bg-success-soft text-success"
+                : "border-border bg-surface-high text-muted"
+            }`}
+          >
+            {serviceRunning ? "Zil açık" : "Zil kapalı"}
+          </span>
         </div>
-        <ServiceControls alertActive={alerts.alerts.size > 0} />
-      </header>
-
-      <ConnectionBanner
-        failures={polling.failures}
-        lastUpdateMs={polling.lastSuccessAtMs}
-        sessionEnded={sessionEnded}
-      />
-
-      {board === null ? (
-        <p className="py-16 text-center text-2xl text-muted">Siparişler yükleniyor…</p>
-      ) : (
-        <>
-          {board.truncated ? (
-            <p className="rounded-2xl border-2 border-warning bg-warning-soft px-4 py-3 text-lg font-semibold text-warning">
-              Yalnızca en eski {COLUMN_KEYS.reduce((n, key) => n + board.columns[key].length, 0)} sipariş
-              gösteriliyor (toplam {COLUMN_KEYS.reduce((n, key) => n + board.counts[key], 0)}).
-            </p>
-          ) : null}
-          <div className="grid items-start gap-4 lg:grid-cols-3">
-            {COLUMN_KEYS.map((key) => (
-              <section
-                key={key}
-                aria-label={COLUMN_TITLES[key]}
-                className={`flex min-w-0 flex-col gap-3 rounded-2xl border-t-4 bg-surface-low p-3 ${COLUMN_ACCENT[key]}`}
-              >
-                <h2 className="flex items-center justify-between gap-3 px-1 text-2xl font-bold">
-                  <span>{COLUMN_TITLES[key]}</span>
-                  <span className="rounded-full bg-surface-high px-4 py-0.5 text-xl tabular-nums">
-                    {board.counts[key]}
-                  </span>
-                </h2>
-                {board.columns[key].length === 0 ? (
-                  <p className="rounded-2xl border-2 border-dashed border-border-strong px-4 py-8 text-center text-lg text-muted">
-                    Sipariş yok
-                  </p>
-                ) : (
-                  board.columns[key].map((card) => (
-                    <KitchenCard
-                      key={card.id}
-                      card={card}
-                      ageSeconds={ageOf(card)}
-                      isNew={alerts.alerts.has(card.id)}
-                      busy={busy.has(card.id)}
-                      error={problems[card.id] ?? null}
-                      onTouch={touch}
-                      onAdvance={(target, to) => void send(target, to)}
-                      onCancel={setCancelling}
-                    />
-                  ))
-                )}
-              </section>
-            ))}
-          </div>
-        </>
-      )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-base text-muted">
+          <LiveStatus failures={polling.failures} lastUpdateMs={polling.lastSuccessAtMs} />
+          <span className="font-semibold text-text">{businessName}</span>
+        </div>
+        </footer>
+      ) : null}
 
       <CancelDialog card={cancelling} onConfirm={confirmCancel} onClose={() => setCancelling(null)} />
     </div>

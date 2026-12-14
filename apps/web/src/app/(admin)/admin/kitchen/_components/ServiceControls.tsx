@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, Square, Volume2, VolumeX } from "lucide-react";
+import { Maximize2, Minimize2, Play, Square, Volume2, VolumeX } from "lucide-react";
 
 import {
   AlertLoop,
@@ -17,6 +17,10 @@ import {
 export interface ServiceControlsProps {
   /** A new card has not been touched yet: the bell rings while this is true. */
   alertActive: boolean;
+  /** The board's bottom strip shows whether the bell is armed. */
+  onServiceChange?: (running: boolean) => void;
+  /** The top bar leaves the explanation to the strip at the bottom. */
+  hint?: boolean;
 }
 
 function createAudioContext(): AudioContextLike | null {
@@ -28,6 +32,10 @@ function createAudioContext(): AudioContextLike | null {
   return Context ? new Context() : null;
 }
 
+/** The reference design puts these in the top bar: icon buttons, 48 px tall. */
+const ICON_BUTTON =
+  "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-input text-text transition active:scale-[0.98]";
+
 const BUTTON =
   "inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-input px-4 text-lg font-semibold text-text transition active:scale-[0.98]";
 
@@ -36,7 +44,7 @@ const BUTTON =
  * only allow sound after a tap), keeps the tablet awake and goes full screen.
  * "Sessiz" silences the bell without ending the service.
  */
-export function ServiceControls({ alertActive }: ServiceControlsProps) {
+export function ServiceControls({ alertActive, onServiceChange, hint = true }: ServiceControlsProps) {
   const loop = useRef<AlertLoop | null>(null);
   const awake = useRef<KeepAwake | null>(null);
   const [on, setOn] = useState(false);
@@ -76,6 +84,7 @@ export function ServiceControls({ alertActive }: ServiceControlsProps) {
     void awake.current?.start();
     if (canFullscreen && !isFullscreen(document)) void enterFullscreen(document.documentElement);
     setOn(true);
+    onServiceChange?.(true);
   }
 
   function stop() {
@@ -85,6 +94,7 @@ export function ServiceControls({ alertActive }: ServiceControlsProps) {
     loop.current?.dispose();
     void awake.current?.stop();
     if (isFullscreen(document)) void exitFullscreen(document);
+    onServiceChange?.(false);
   }
 
   function toggleMute() {
@@ -110,19 +120,23 @@ export function ServiceControls({ alertActive }: ServiceControlsProps) {
               type="button"
               onClick={toggleMute}
               aria-pressed={muted}
-              className={clsx(BUTTON, muted && "bg-surface-high")}
+              aria-label={muted ? "Sesi aç" : "Sessiz"}
+              className={clsx(ICON_BUTTON, muted && "bg-surface-high")}
             >
-              {muted ? <VolumeX className="h-5 w-5" aria-hidden /> : <Volume2 className="h-5 w-5" aria-hidden />}
-              Sessiz
+              {muted ? <VolumeX className="h-6 w-6" aria-hidden /> : <Volume2 className="h-6 w-6" aria-hidden />}
             </button>
             {canFullscreen ? (
-              <button type="button" onClick={toggleFullscreen} className={BUTTON}>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={fullscreen ? "Tam ekrandan çık" : "Tam ekran"}
+                className={ICON_BUTTON}
+              >
                 {fullscreen ? (
-                  <Minimize2 className="h-5 w-5" aria-hidden />
+                  <Minimize2 className="h-6 w-6" aria-hidden />
                 ) : (
-                  <Maximize2 className="h-5 w-5" aria-hidden />
+                  <Maximize2 className="h-6 w-6" aria-hidden />
                 )}
-                {fullscreen ? "Tam ekrandan çık" : "Tam ekran"}
               </button>
             ) : null}
             <button type="button" onClick={stop} className={BUTTON}>
@@ -134,8 +148,9 @@ export function ServiceControls({ alertActive }: ServiceControlsProps) {
           <button
             type="button"
             onClick={start}
-            className="inline-flex min-h-14 items-center rounded-xl bg-primary px-6 text-xl font-bold text-primary-foreground transition active:scale-[0.98]"
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-lg font-bold text-primary-foreground transition active:scale-[0.98]"
           >
+            <Play className="h-5 w-5" aria-hidden />
             Servisi başlat
           </button>
         )}
@@ -144,11 +159,11 @@ export function ServiceControls({ alertActive }: ServiceControlsProps) {
         hasSound ? null : (
           <p className="text-base text-warning">Bu tarayıcıda sesli uyarı kullanılamıyor.</p>
         )
-      ) : (
+      ) : hint ? (
         <p className="max-w-sm text-right text-base text-muted">
           Sesli uyarı kapalı: yeni siparişte zil çalmaz. Başlatınca zil, uyanık ekran ve tam ekran açılır.
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

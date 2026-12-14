@@ -134,13 +134,19 @@ export default async function AdminLayout({
 
   // ---- 4. A kitchen tablet gets the kitchen's own frame -------------------
   if (role === "kitchen") {
+    const body = mayOpenPage ? (
+      <AdminRoleGuard role={role}>{children}</AdminRoleGuard>
+    ) : (
+      <NoPermission landingHref={landingPathFor(role)} />
+    );
+
+    // The kitchen screen draws its own full-screen frame (top bar, columns,
+    // bottom strip), so the shell would only wrap it in a second header.
+    if (pathname.startsWith("/admin/kitchen")) return body;
+
     return (
       <KitchenShell businessName={businessName} logoutAction={logoutAction}>
-        {mayOpenPage ? (
-          <AdminRoleGuard role={role}>{children}</AdminRoleGuard>
-        ) : (
-          <NoPermission landingHref={landingPathFor(role)} />
-        )}
+        {body}
       </KitchenShell>
     );
   }
