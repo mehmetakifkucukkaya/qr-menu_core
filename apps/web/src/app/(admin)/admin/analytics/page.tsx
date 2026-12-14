@@ -8,6 +8,8 @@ import { LanguageDistribution } from "@/app/(admin)/_components/LanguageDistribu
 import { TopQRCodes } from "@/app/(admin)/_components/TopQRCodes";
 import { AdminEmptyState } from "@/app/(admin)/_components/EmptyState";
 import { fetchAnalyticsOverview, AdminApiError } from "@/lib/api-admin";
+import { fetchRecentDays } from "@/lib/admin-metrics";
+import { formatPrice } from "@/lib/format";
 
 const DEFAULT_NEXT = "/admin/analytics";
 const WINDOW_DAYS = 30;
@@ -74,8 +76,15 @@ export default async function AnalyticsPage() {
     ? overview.month_views > 0 || overview.event_counts.menu_view > 0
     : false;
 
+  // Orders and revenue of the last week, from the orders endpoint — the
+  // analytics API only knows menu traffic, not what the kitchen sold.
+  const week = await fetchRecentDays(cookieHeader, 7);
+  const weekOrders = week.reduce((sum, day) => sum + day.count, 0);
+  const weekRevenue = week.reduce((sum, day) => sum + day.revenue, 0);
+  const weekCurrency = week[week.length - 1]?.currency ?? "TRY";
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-6">
       {/* Header */}
       <header className="rounded-xl border border-border bg-surface p-6 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">
@@ -144,7 +153,7 @@ export default async function AnalyticsPage() {
       {overview ? (
         <section
           aria-label="Hızlı istatistikler"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5"
         >
           <StatCard
             label="Bugün"
@@ -154,12 +163,22 @@ export default async function AnalyticsPage() {
           <StatCard
             label="Bu hafta"
             value={overview.week_views}
-            hint="son 7 gün"
+            hint="menü görüntülenme"
           />
           <StatCard
             label="Bu ay"
             value={overview.month_views}
-            hint="son 30 gün"
+            hint="menü görüntülenme"
+          />
+          <StatCard
+            label="Sipariş"
+            value={weekOrders}
+            hint="son 7 gün"
+          />
+          <StatCard
+            label="Ciro"
+            display={formatPrice(weekRevenue.toFixed(2), weekCurrency)}
+            hint="son 7 gün"
           />
         </section>
       ) : null}
@@ -219,21 +238,24 @@ export default async function AnalyticsPage() {
 function StatCard({
   label,
   value,
+  display,
   hint,
 }: {
   label: string;
-  value: number;
+  value?: number;
+  /** Money and other formatted values come in as a string. */
+  display?: string;
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+    <div className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 sm:p-5">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
         {label}
       </p>
-      <p className="mt-2 font-heading text-3xl font-bold tabular-nums text-text">
-        {value.toLocaleString("tr-TR")}
+      <p className="mt-3 font-heading text-3xl font-bold tabular-nums text-text">
+        {display ?? value?.toLocaleString("tr-TR")}
       </p>
-      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }

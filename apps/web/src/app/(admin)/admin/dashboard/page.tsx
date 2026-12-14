@@ -31,6 +31,8 @@ import {
 import { AdminEmptyState } from "../../_components/EmptyState";
 import { buttonStyles } from "@/components/ui/Button";
 import { fetchAdminSummary } from "@/lib/api-admin";
+import { fetchRecentDays, type DayMetrics } from "@/lib/admin-metrics";
+import { formatPrice } from "@/lib/format";
 import type { AuditEvent } from "@/types/admin";
 
 const DEFAULT_NEXT = "/admin/dashboard";
@@ -189,7 +191,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-6">
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardContent cookieHeader={cookieHeader} />
       </Suspense>
@@ -224,6 +226,11 @@ async function DashboardContent({ cookieHeader }: { cookieHeader: string }) {
 
   const slug = summary?.organization?.slug;
 
+  // Today's real numbers, from the same orders endpoint the orders page uses.
+  // A failure here must not take the dashboard down: the panel simply hides.
+  const days = await fetchRecentDays(cookieHeader, 7);
+  const today = days[days.length - 1] ?? null;
+
   return (
     <>
       {/* Welcome */}
@@ -247,12 +254,14 @@ async function DashboardContent({ cookieHeader }: { cookieHeader: string }) {
         />
         <div className="relative md:flex md:items-end md:justify-between md:gap-8">
           <div className="min-w-0">
-            <span className="inline-flex items-center rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold text-primary-foreground ring-1 ring-inset ring-white/20 backdrop-blur-sm">
-              Yönetim Özeti
-            </span>
-            <p className="mt-3 text-sm font-medium text-primary-foreground/80">
-              Hoş geldin
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary-foreground ring-1 ring-inset ring-white/20 backdrop-blur-sm">
+                Yönetim Özeti
+              </span>
+              <p className="text-sm font-medium text-primary-foreground/80">
+                Hoş geldin
+              </p>
+            </div>
             {/* The business name is the title: "Admin Paneli" on every screen
                 tells the owner nothing about whose café they are in. */}
             <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -323,75 +332,79 @@ async function DashboardContent({ cookieHeader }: { cookieHeader: string }) {
             label="Menü"
             value={summary.menu_count}
             hint="Yayında"
-            icon={<UtensilsCrossed className="h-5 w-5" aria-hidden />}
+            icon={<UtensilsCrossed className="h-4 w-4" aria-hidden />}
           />
           <StatCard
             label="Kategori"
             value={summary.category_count}
             hint="Toplam"
-            icon={<FolderTree className="h-5 w-5" aria-hidden />}
+            icon={<FolderTree className="h-4 w-4" aria-hidden />}
           />
           <StatCard
             label="Ürün"
             value={summary.item_count}
             hint="Aktif"
-            icon={<Package className="h-5 w-5" aria-hidden />}
+            icon={<Package className="h-4 w-4" aria-hidden />}
           />
           <StatCard
             label="Şube"
             value={summary.branch_count}
             hint="Aktif"
-            icon={<Store className="h-5 w-5" aria-hidden />}
+            icon={<Store className="h-4 w-4" aria-hidden />}
           />
           <StatCard
             label="Canlı ürün"
             value={summary.active_item_count}
             hint="Tükenmemiş"
-            icon={<Zap className="h-5 w-5" aria-hidden />}
+            icon={<Zap className="h-4 w-4" aria-hidden />}
           />
         </section>
       ) : null}
 
-      {/* Recent audit events */}
+      {/* Recent audit events + today's real numbers */}
       {summary ? (
-        <section
-          aria-label="Son aktiviteler"
-          className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60 sm:p-6"
-        >
-          <header className="mb-2 flex items-center justify-between gap-3">
-            <h2 className="font-heading text-lg font-semibold text-text">
-              Son Aktiviteler
-            </h2>
-            <span className="text-xs text-muted">
-              son {summary.recent_events.length} olay
-            </span>
-          </header>
-          {summary.recent_events.length === 0 ? (
-            <AdminEmptyState
-              title="Henüz aktivite yok"
-              message="Menü veya ürün değişiklikleri burada görünecek."
-              icon={<ChefHat className="h-7 w-7" aria-hidden />}
-            />
-          ) : (
-            <ul className="divide-y divide-border">
-              {summary.recent_events.map((event) => (
-                <EventRow key={event.id} event={event} />
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <section
+            aria-label="Son aktiviteler"
+            className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60 sm:p-6 lg:col-span-2"
+          >
+            <header className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="font-heading text-lg font-semibold text-text">
+                Son Aktiviteler
+              </h2>
+              <span className="text-xs text-muted">
+                son {summary.recent_events.length} olay
+              </span>
+            </header>
+            {summary.recent_events.length === 0 ? (
+              <AdminEmptyState
+                title="Henüz aktivite yok"
+                message="Menü veya ürün değişiklikleri burada görünecek."
+                icon={<ChefHat className="h-7 w-7" aria-hidden />}
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {summary.recent_events.map((event) => (
+                  <EventRow key={event.id} event={event} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {today ? <TodayPanel today={today} days={days} /> : null}
+        </div>
       ) : null}
 
       {/* Quick links */}
       <section
         aria-label="Hızlı işlemler"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4"
       >
         <QuickLink
           href="/admin/menus"
           title="Menüler"
           description="Kategori ve ürünleri ekleyin, fiyatları güncelleyin."
-          icon={<UtensilsCrossed className="h-5 w-5" aria-hidden />}
+          icon={<UtensilsCrossed className="h-4 w-4" aria-hidden />}
         />
         <QuickLink
           href="/admin/qr-codes"
@@ -465,21 +478,93 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/75 transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/25 sm:p-5">
+    <div className="rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 transition-[box-shadow,transform] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/15">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+          {label}
+        </p>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
           {icon}
         </span>
-        {hint ? (
-          <span className="rounded-pill bg-surface-low px-2.5 py-0.5 text-[11px] font-semibold text-muted ring-1 ring-inset ring-border/60">
-            {hint}
-          </span>
-        ) : null}
       </div>
-      <p className="mt-4 font-heading text-3xl font-semibold tabular-nums leading-none text-text">
+      <p className="mt-3 font-heading text-3xl font-bold tabular-nums leading-none text-text">
         {value}
       </p>
-      <p className="mt-2 text-sm font-semibold text-text">{label}</p>
+      {hint ? (
+        <p className="mt-1.5 text-xs uppercase tracking-wider text-outline">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * "Bugün" — what happened today, read from the orders the business actually
+ * took. The last seven days sit under it as a small bar chart, so the owner
+ * sees the day in the context of the week.
+ */
+function TodayPanel({ today, days }: { today: DayMetrics; days: DayMetrics[] }) {
+  const peak = Math.max(...days.map((day) => day.count), 1);
+
+  return (
+    <section
+      aria-label="Bugün"
+      className="self-start rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60 sm:p-6"
+    >
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="font-heading text-lg font-semibold text-text">Bugün</h2>
+        <span className="inline-flex items-center gap-1.5 rounded-pill bg-success-soft px-2.5 py-1 text-xs font-bold text-success">
+          <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
+          Canlı
+        </span>
+      </header>
+
+      <dl className="mt-3 divide-y divide-border">
+        <MetricRow label="Sipariş" value={String(today.count)} />
+        <MetricRow
+          label="Ciro"
+          value={formatPrice(today.revenue.toFixed(2), today.currency)}
+        />
+        <MetricRow
+          label="Ortalama sepet"
+          value={formatPrice(today.averageBasket.toFixed(2), today.currency)}
+        />
+        <MetricRow label="Masaya çıkan" value={String(today.tableCount)} />
+      </dl>
+
+      <div className="mt-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+          Son 7 gün
+        </p>
+        <div className="mt-3 flex items-end gap-2">
+          {days.map((day) => (
+            <div key={day.key} className="flex flex-1 flex-col items-center gap-1.5">
+              <span className="text-xs tabular-nums text-muted">{day.count}</span>
+              <div className="flex h-16 w-full items-end">
+                <div
+                  className={`w-full rounded-t-md ${
+                    day.key === today.key ? "bg-primary" : "bg-primary/25"
+                  }`}
+                  style={{ height: `${Math.max(8, Math.round((day.count / peak) * 100))}%` }}
+                />
+              </div>
+              <span className="text-xs uppercase tracking-wider text-outline">
+                {day.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MetricRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2.5">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="font-heading text-lg font-semibold tabular-nums text-text">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -497,16 +582,14 @@ function EventRow({ event }: { event: AuditEvent }) {
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-text">
-          <span className="font-medium">{event.target_repr}</span>{" "}
-          <span className="text-muted">
-            {ACTION_LABEL[event.action] ?? FALLBACK_ACTION_LABEL}
-          </span>
+        <p className="truncate font-heading text-[0.9375rem] font-semibold text-text">
+          {event.target_repr}
         </p>
-        {summary ? (
-          <p className="mt-0.5 font-mono text-xs text-primary">{summary}</p>
-        ) : null}
-        <p className="mt-0.5 text-xs text-muted">
+        <p className="mt-0.5 truncate text-sm text-muted">
+          {ACTION_LABEL[event.action] ?? FALLBACK_ACTION_LABEL}
+          {summary ? ` · ${summary}` : ""}
+        </p>
+        <p className="mt-0.5 text-xs text-outline">
           {actor} · {TARGET_LABEL[event.target_type] ?? event.target_type}
         </p>
       </div>
@@ -534,23 +617,19 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="group block rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/75 transition-[box-shadow,transform,border-color] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/25 sm:p-5"
+      className="group block rounded-2xl bg-surface p-4 shadow-card ring-1 ring-border/60 transition-[box-shadow,transform] duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-md sm:p-5"
     >
-      <div className="flex items-start gap-3.5">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/15 transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+      <div className="flex items-start justify-between gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
           {icon}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-heading text-base font-semibold text-text">
-            {title}
-          </p>
-          <p className="mt-1 text-sm text-muted">{description}</p>
-        </div>
         <ChevronRight
-          className="mt-1 h-4 w-4 shrink-0 text-outline transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
+          className="h-4 w-4 shrink-0 text-outline transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
           aria-hidden
         />
       </div>
+      <p className="mt-3 font-heading text-base font-semibold text-text">{title}</p>
+      <p className="mt-1 text-sm leading-snug text-muted">{description}</p>
     </Link>
   );
 }

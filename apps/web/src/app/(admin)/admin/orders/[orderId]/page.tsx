@@ -6,7 +6,6 @@ import {
   Phone,
   MapPin,
   Calendar,
-  Hash,
   StickyNote,
   ArrowLeft,
   User,
@@ -86,18 +85,16 @@ export default async function OrderDetailPage({ params }: PageProps) {
         Sipariş listesine dön
       </Link>
 
-      {/* Header card */}
-      <header className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Sipariş
-            </p>
-            <h1 className="mt-1 flex items-center gap-2 font-mono text-xl font-bold text-text">
-              <Hash className="h-4 w-4 text-muted" aria-hidden />
+      {/* Header: the order number is the page title, like the reference. */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-text sm:text-3xl">
               {order.order_number}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
+            <OrderStatusBadge status={order.status} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5" aria-hidden />
                 {order.customer_name}
@@ -119,40 +116,28 @@ export default async function OrderDetailPage({ params }: PageProps) {
               ) : null}
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <OrderStatusBadge status={order.status} />
-            {order.cancel_reason_label ? (
-              <p className="text-sm font-medium text-danger">
-                İptal nedeni: {order.cancel_reason_label}
-              </p>
-            ) : null}
-            <p className="font-heading text-2xl font-bold text-primary tabular-nums">
-              {formatPrice(order.total_amount, order.currency)}
+        <div className="flex flex-col items-end gap-1">
+          {order.cancel_reason_label ? (
+            <p className="text-sm font-medium text-danger">
+              İptal nedeni: {order.cancel_reason_label}
             </p>
-            <p className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-muted">
-              <Calendar className="h-3 w-3" aria-hidden />
-              {formatDateTime(order.placed_at)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 border-t border-border pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-            Durum İşlemleri
+          ) : null}
+          <p className="font-heading text-2xl font-bold text-primary tabular-nums">
+            {formatPrice(order.total_amount, order.currency)}
           </p>
-          <OrderDetailControls
-            orderId={order.id}
-            currentStatus={order.status}
-            csrfToken={csrfToken}
-            initial={order}
-          />
+          <p className="inline-flex items-center gap-1 text-xs uppercase tracking-wider text-muted">
+            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            {formatDateTime(order.placed_at)}
+          </p>
         </div>
       </header>
 
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
       {/* Items */}
       <section
         aria-label="Sipariş kalemleri"
-        className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm"
+        className="overflow-hidden rounded-2xl bg-surface shadow-card ring-1 ring-border/60"
       >
         <header className="border-b border-border px-5 py-3">
           <h2 className="flex items-center gap-2 font-heading text-base font-bold text-text">
@@ -217,7 +202,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
       {order.notes ? (
         <section
           aria-label="Müşteri notu"
-          className="rounded-xl border border-border bg-surface p-5 shadow-sm"
+          className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60"
         >
           <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
             <StickyNote className="h-3.5 w-3.5" aria-hidden />
@@ -227,16 +212,35 @@ export default async function OrderDetailPage({ params }: PageProps) {
         </section>
       ) : null}
 
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {/* The status actions live beside the order, like the reference. */}
+          <section
+            aria-label="Sipariş durumu"
+            className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60"
+          >
+            <h2 className="mb-3 font-heading text-base font-bold text-text">
+              Sipariş durumu
+            </h2>
+            <OrderDetailControls
+              orderId={order.id}
+              currentStatus={order.status}
+              csrfToken={csrfToken}
+              initial={order}
+            />
+          </section>
+
       {/* Timeline */}
       <section
         aria-label="Durum zaman çizelgesi"
-        className="rounded-xl border border-border bg-surface p-5 shadow-sm"
+        className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-border/60"
       >
         <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
           <Calendar className="h-3.5 w-3.5" aria-hidden />
           Zaman Çizelgesi
         </h2>
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {TIMELINE_FIELDS.map((field) => {
             const ts = order[field.key as keyof typeof order] as
               | string
@@ -246,15 +250,26 @@ export default async function OrderDetailPage({ params }: PageProps) {
             return (
               <li
                 key={field.key}
-                className={
-                  "flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm " +
-                  (reached
-                    ? "border-primary/30 bg-primary/5 text-text"
-                    : "border-border bg-background text-muted")
-                }
+                className="flex items-center justify-between gap-3 text-sm"
               >
-                <span className="font-medium">{field.label}</span>
-                <span className="tabular-nums">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                      reached ? "bg-primary" : "bg-border-strong"
+                    }`}
+                  />
+                  <span
+                    className={reached ? "font-medium text-text" : "text-muted"}
+                  >
+                    {field.label}
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 tabular-nums ${
+                    reached ? "text-text" : "text-muted"
+                  }`}
+                >
                   {ts ? formatDateTime(ts) : "—"}
                 </span>
               </li>
@@ -262,6 +277,8 @@ export default async function OrderDetailPage({ params }: PageProps) {
           })}
         </ul>
       </section>
+        </div>
+      </div>
     </div>
   );
 }
