@@ -1717,10 +1717,32 @@ export async function fetchCustomerDetail(
   id: number,
   options: Pick<AdminFetchOptions, "baseUrl" | "internal" | "cookieHeader"> = {},
 ): Promise<CustomerAdminDetail> {
-  return adminFetch<CustomerAdminDetail>(
-    `/api/v1/account/admin/customers/${id}`,
-    { ...options },
-  );
+  // The backend answers with a FLAT payload
+  //   {customer, loyalty_balance, recent_transactions, recent_orders}
+  // while the UI (and `CustomerAdminDetail`) expects the loyalty block to be
+  // nested under `loyalty`. Reading `detail.loyalty.recent_orders` off the
+  // flat answer threw `TypeError: Cannot read properties of undefined`
+  // and the whole page 500'd. Normalise here so the components keep the
+  // nested shape they were written against.
+  const raw = await adminFetch<
+    CustomerAdminDetail & {
+      loyalty_balance?: number;
+      recent_transactions?: LoyaltyTransactionAdmin[];
+      recent_orders?: OrderHistoryAdmin[];
+    }
+  >(`/api/v1/account/admin/customers/${id}`, { ...options });
+
+  if (raw.loyalty) return raw;
+
+  return {
+    customer: raw.customer,
+    loyalty: {
+      loyalty_balance: raw.loyalty_balance ?? 0,
+      balance_by_org: [],
+      recent_transactions: raw.recent_transactions ?? [],
+      recent_orders: raw.recent_orders ?? [],
+    },
+  };
 }
 
 /**

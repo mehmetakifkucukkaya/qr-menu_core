@@ -7,7 +7,6 @@ import {
   Hash,
   Mail,
   Phone,
-  Plus,
   Receipt,
   ShoppingBag,
   User,
@@ -18,6 +17,7 @@ import { OrderStatusBadge } from "@/app/(admin)/admin/orders/OrderStatusBadge";
 import { formatPrice } from "@/lib/format";
 import type { CustomerAdminDetail, LoyaltyTransactionAdmin } from "@/types/admin";
 import { LoyaltyAdjustDialog } from "./LoyaltyAdjustDialog";
+import { LoyaltyAdjustTrigger } from "./LoyaltyAdjustTrigger";
 import { formatDateTime } from "@/lib/datetime";
 
 interface CustomerDetailHeaderProps {
@@ -159,22 +159,7 @@ export function CustomerDetailHeader({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(
-                  new CustomEvent("loyalty-adjust:open", {
-                    detail: { id: customer.id },
-                  }),
-                );
-              }
-            }}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            Manuel Puan Ekle/Çıkar
-          </button>
+          <LoyaltyAdjustTrigger customerId={customer.id} />
         </div>
 
         {/* Per-org breakdown — V1 has only the operator's own org, so

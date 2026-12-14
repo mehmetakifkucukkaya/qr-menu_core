@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 
-import { FormField } from "@/app/(admin)/_components/FormField";
 import type { CustomerAdminSummary } from "@/types/admin";
 import { formatDateTime } from "@/lib/datetime";
 
@@ -41,15 +40,19 @@ export function CustomerAdminList({
           Arama
         </div>
         <div className="min-w-[16rem] flex-1">
-          <FormField
-            label=""
-            name="search"
+          {/* A plain uncontrolled input, not `FormField`: that one is a
+              Client Component and needs an `onChange` function, which a
+              Server Component cannot pass down. Next rejected the page with
+              "Event handlers cannot be passed to Client Component props"
+              and /admin/customers 500'd. The form is a GET form, so the
+              browser sends `search` in the query string on submit. */}
+          <input
             type="search"
-            value={searchQuery}
-            onChange={() => {
-              /* uncontrolled — server reads via FormData */
-            }}
+            name="search"
+            defaultValue={searchQuery}
             placeholder="E-posta, ad veya telefon ile ara"
+            aria-label="Müşteri ara"
+            className="h-11 w-full rounded-xl border border-input bg-surface px-4 text-base text-text placeholder:text-outline transition-[border-color,box-shadow] duration-200 hover:border-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 sm:text-sm"
           />
         </div>
         <button
