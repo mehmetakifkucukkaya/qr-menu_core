@@ -14,6 +14,9 @@ interface MenuHeaderProps {
   locale: LocaleCode;
   headerInitial?: { id: number; email: string; full_name: string } | null;
   headerLoyaltyBalance?: number;
+  /** The tenant slug of this menu — the account links carry it so the
+   *  customer lands on the business they came from. */
+  businessSlug?: string;
 }
 
 /**
@@ -33,6 +36,7 @@ export function MenuHeader({
   locale,
   headerInitial,
   headerLoyaltyBalance,
+  businessSlug,
 }: MenuHeaderProps) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -97,6 +101,7 @@ export function MenuHeader({
               locale={locale}
               initialProfile={headerInitial}
               initialLoyaltyBalance={headerLoyaltyBalance}
+              orgSlug={businessSlug}
             />
             <HeaderCartIcon locale={locale} />
           </div>

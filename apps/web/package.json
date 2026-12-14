@@ -27,6 +27,7 @@
     "type-check:e2e": "tsc -p e2e/tsconfig.json",
     "test:cart-store": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/cart-store.test.ts",
     "test:roles": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/roles.test.ts",
+    "test:account-org": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/account-org.test.ts",
     "test:theme-vars": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/theme-vars.test.ts",
     "test:public-i18n": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/public-i18n.test.ts",
     "test:menu-filter": "node --import tsx --no-warnings=ExperimentalWarning --test src/lib/menu-filter.test.ts",

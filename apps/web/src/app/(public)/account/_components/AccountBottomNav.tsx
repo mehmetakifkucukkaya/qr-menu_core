@@ -10,6 +10,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Award, LogOut, Receipt, User } from "lucide-react";
 
+import { accountHref } from "@/lib/account-org";
+
 import { LogoutButton } from "./LogoutButton";
 
 interface NavItem {
@@ -24,7 +26,7 @@ const ITEMS: NavItem[] = [
   { href: "/account/loyalty", label: "Sadakat", icon: Award },
 ];
 
-export function AccountBottomNav() {
+export function AccountBottomNav({ orgSlug }: { orgSlug?: string | null }) {
   const pathname = usePathname();
 
   return (
@@ -42,7 +44,7 @@ export function AccountBottomNav() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={accountHref(item.href, orgSlug)}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 text-xs font-semibold transition ${
                 active ? "bg-primary-soft text-primary" : "text-muted hover:text-text"

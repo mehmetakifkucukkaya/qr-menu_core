@@ -24,6 +24,9 @@ interface OrderHistoryListProps {
   pageSize?: number;
   /** Optional callback URL for links (e.g. "/account/orders?page=N"). */
   basePath?: string;
+  /** The tenant the customer ordered from — used for the "back to the
+   *  menu" link. */
+  orgSlug?: string | null;
 }
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -49,7 +52,17 @@ export function OrderHistoryList({
   page = 1,
   pageSize = 25,
   basePath = "/account/orders",
+  orgSlug,
 }: OrderHistoryListProps) {
+  /** Page links keep the query string the caller already put in the path
+   *  (the tenant slug) — appending "?page=" blindly would break it. */
+  const pageHref = (target: number): string => {
+    const [path, query] = basePath.split("?");
+    const params = new URLSearchParams(query ?? "");
+    params.set("page", String(target));
+    return `${path}?${params.toString()}`;
+  };
+
   if (result.results.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-6 py-10 text-center">
@@ -61,7 +74,7 @@ export function OrderHistoryList({
           Bir menüden sipariş verdiğinizde geçmişiniz burada görünecek.
         </p>
         <Link
-          href="/"
+          href={orgSlug ? `/m/${orgSlug}` : "/"}
           className="mt-2 inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         >
           Menüyü gör
@@ -86,7 +99,7 @@ export function OrderHistoryList({
         >
           {page > 1 ? (
             <Link
-              href={`${basePath}?page=${page - 1}`}
+              href={pageHref(page - 1)}
               className="inline-flex items-center justify-center rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
             >
               ← Önceki
@@ -99,7 +112,7 @@ export function OrderHistoryList({
           </span>
           {page < totalPages ? (
             <Link
-              href={`${basePath}?page=${page + 1}`}
+              href={pageHref(page + 1)}
               className="inline-flex items-center justify-center rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold text-text transition hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary"
             >
               Sonraki →

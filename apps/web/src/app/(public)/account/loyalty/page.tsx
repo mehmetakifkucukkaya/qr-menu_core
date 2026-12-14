@@ -1,17 +1,24 @@
 /**
  * /account/loyalty — full loyalty ledger + balance card (Sprint 10B / D-025).
  *
- * Server component. Calls /me/loyalty with the org slug (defaults to
- * "modern-cafe" so the dev experience matches the demo data).
- * AccountShell enforces the auth gate.
+ * Server component. Calls /me/loyalty with the org slug: the URL's `?org=`
+ * first, otherwise the business of the customer's most recent order (the
+ * magic-link flow lands here without a parameter). AccountShell enforces
+ * the auth gate.
  */
 
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Crown } from "lucide-react";
 
-import { fetchCustomerLoyalty } from "@/lib/api-account";
+import {
+  AccountApiError,
+  fetchCustomerLoyalty,
+} from "@/lib/api-account";
 import { fetchPublicLoyaltySettings } from "@/lib/api-account";
+import { fetchCustomerOrders } from "@/lib/api-account";
+import { accountHref, resolveOrgSlug } from "@/lib/account-org";
 
 import { AccountShell } from "../_components/AccountShell";
 import { LoyaltyLedgerTable } from "../_components/LoyaltyLedgerTable";
@@ -19,34 +26,53 @@ import { LoyaltyLedgerTable } from "../_components/LoyaltyLedgerTable";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-const DEFAULT_ORG_SLUG = "modern-cafe";
-
 interface PageProps {
   searchParams: { org?: string };
 }
 
 export default async function AccountLoyaltyPage({ searchParams }: PageProps) {
-  const orgSlug =
-    typeof searchParams?.org === "string" && searchParams.org
-      ? searchParams.org
-      : DEFAULT_ORG_SLUG;
   const cookieHeader = cookies()
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join("; ");
 
+  // The tenant: the URL first, then the business of the newest order.
+  const orders = await fetchCustomerOrders(
+    { page: 1 },
+    { internal: true, cookieHeader },
+  ).catch(() => ({
+    count: 0,
+    next: null as string | null,
+    previous: null as string | null,
+    results: [],
+  }));
+  const orgSlug = resolveOrgSlug(searchParams?.org, orders.results);
+
   // /me/loyalty returns 404 when the customer has no history at the
   // requested org, or when loyalty is disabled for that org. Treat
-  // that as an empty state.
-  const [loyalty, publicSettings] = await Promise.all([
-    fetchCustomerLoyalty(orgSlug, { internal: true, cookieHeader }),
-    fetchPublicLoyaltySettings(orgSlug, { internal: true }),
-  ]);
+  // that as an empty state. A 403 means there is no session at all —
+  // send the customer to the login page.
+  const [loyalty, publicSettings] = orgSlug
+    ? await Promise.all([
+        fetchCustomerLoyalty(orgSlug, { internal: true, cookieHeader }).catch(
+          (err) => {
+            if (err instanceof AccountApiError && err.status === 403) {
+              const next = encodeURIComponent(
+                accountHref("/account/loyalty", orgSlug),
+              );
+              redirect(`/account/login?next=${next}`);
+            }
+            return null;
+          },
+        ),
+        fetchPublicLoyaltySettings(orgSlug, { internal: true }),
+      ])
+    : [null, null];
 
   const transactions = loyalty?.transactions ?? [];
   const isEmpty = transactions.length === 0;
   const balance = loyalty?.balance ?? 0;
-  const orgName = loyalty?.organization.name ?? orgSlug;
+  const orgName = loyalty?.organization.name ?? orgSlug ?? "İşletmeniz";
 
   // Effective settings for the heading (best-effort — backend exposes
   // these only if the org has loyalty enabled; we fall back to
@@ -56,7 +82,7 @@ export default async function AccountLoyaltyPage({ searchParams }: PageProps) {
   const minPoints = publicSettings?.min_points_to_redeem ?? 100;
 
   return (
-    <AccountShell>
+    <AccountShell orgSlug={orgSlug}>
       <header className="mb-4">
         <h1 className="font-heading text-xl font-bold text-text">
           Sadakat Puanlarım
@@ -110,13 +136,13 @@ export default async function AccountLoyaltyPage({ searchParams }: PageProps) {
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
-            href="/"
+            href={orgSlug ? `/m/${orgSlug}` : "/"}
             className="inline-flex items-center justify-center rounded-full bg-warning px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-warning/90 focus:outline-none focus:ring-2 focus:ring-warning focus:ring-offset-2"
           >
             Menüye dön
           </Link>
           <Link
-            href="/account"
+            href={accountHref("/account", orgSlug)}
             className="inline-flex items-center justify-center rounded-full border border-warning/30 bg-surface px-4 py-2 text-xs font-semibold text-warning transition hover:bg-warning/10 focus:outline-none focus:ring-2 focus:ring-warning"
           >
             ← Hesabım

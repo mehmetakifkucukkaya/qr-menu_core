@@ -20,6 +20,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 
 import { fetchCustomerProfileOrNull } from "@/lib/api-account";
+import { accountHref } from "@/lib/account-org";
 
 import { AccountBottomNav } from "./AccountBottomNav";
 
@@ -27,6 +28,9 @@ interface AccountShellProps {
   children: React.ReactNode;
   /** Optional CTA shown next to the brand label (e.g. "Sipariş ver"). */
   brandExtra?: React.ReactNode;
+  /** The tenant the customer is looking at. Kept on every link inside the
+   *  account area so the loyalty data never belongs to another business. */
+  orgSlug?: string | null;
 }
 
 export const dynamic = "force-dynamic";
@@ -47,13 +51,20 @@ function initialsOf(fullName: string, email: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export async function AccountShell({ children, brandExtra }: AccountShellProps) {
+export async function AccountShell({
+  children,
+  brandExtra,
+  orgSlug,
+}: AccountShellProps) {
   const profile = await fetchCustomerProfileOrNull({
     internal: true,
     cookieHeader: readCookieHeader(),
   });
   if (!profile) {
-    redirect("/account/login");
+    // Keep the tenant on the way to the login page so the customer lands
+    // back on the business they came from.
+    const next = encodeURIComponent(accountHref("/account", orgSlug));
+    redirect(`/account/login?next=${next}`);
   }
 
   const initials = initialsOf(profile.full_name ?? "", profile.email);
@@ -63,7 +74,7 @@ export async function AccountShell({ children, brandExtra }: AccountShellProps) 
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Link
-            href="/account"
+            href={accountHref("/account", orgSlug)}
             className="flex min-w-0 flex-1 items-center gap-3"
             aria-label="Hesabım anasayfası"
           >
@@ -84,7 +95,7 @@ export async function AccountShell({ children, brandExtra }: AccountShellProps) 
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-4 py-5">{children}</main>
-      <AccountBottomNav />
+      <AccountBottomNav orgSlug={orgSlug} />
     </div>
   );
 }

@@ -9,6 +9,7 @@
 import { cookies } from "next/headers";
 
 import { fetchCustomerOrders } from "@/lib/api-account";
+import { accountHref, resolveOrgSlug } from "@/lib/account-org";
 
 import { AccountShell } from "../_components/AccountShell";
 import { OrderHistoryList } from "../_components/OrderHistoryList";
@@ -22,6 +23,7 @@ interface PageProps {
   searchParams: {
     page?: string;
     status?: string;
+    org?: string;
   };
 }
 
@@ -48,8 +50,11 @@ export default async function AccountOrdersPage({ searchParams }: PageProps) {
     results: [],
   }));
 
+  // Keep the tenant on the links inside the account area.
+  const orgSlug = resolveOrgSlug(searchParams?.org, result.results);
+
   return (
-    <AccountShell>
+    <AccountShell orgSlug={orgSlug}>
       <header className="mb-4">
         <h1 className="font-heading text-xl font-bold text-text">
           Sipariş Geçmişim
@@ -62,7 +67,8 @@ export default async function AccountOrdersPage({ searchParams }: PageProps) {
         result={result}
         page={page}
         pageSize={PAGE_SIZE}
-        basePath="/account/orders"
+        basePath={accountHref("/account/orders", orgSlug)}
+        orgSlug={orgSlug}
       />
     </AccountShell>
   );

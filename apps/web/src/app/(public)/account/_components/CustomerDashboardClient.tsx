@@ -30,13 +30,16 @@ import {
 
 import { useCustomerStore } from "@/lib/customer-store";
 import { updateCustomerProfile } from "@/lib/api-account";
+import { accountHref } from "@/lib/account-org";
 import { formatPrice } from "@/lib/format";
 import type { CustomerProfile, PublicLoyaltySettings } from "@/types/account";
 
 interface CustomerDashboardClientProps {
   initialProfile: CustomerProfile;
-  /** Optional orgSlug defaults to "modern-cafe" — overridden by URL ?org=. */
-  orgSlug: string;
+  /** The tenant this account is looking at. Null when the customer has no
+   *  order and no `?org=` in the URL — the org-scoped links are dropped
+   *  instead of pointing at another business. */
+  orgSlug: string | null;
   /** Pre-fetched recent orders summary (top 5) — array entries truncated
    *  so the dashboard pill section doesn't need its own pagination. */
   recentOrders: Array<{
@@ -73,6 +76,7 @@ const STATUS_DOT: Record<string, string> = {
 
 export function CustomerDashboardClient({
   initialProfile,
+  orgSlug,
   recentOrders,
   loyaltySettings,
 }: CustomerDashboardClientProps) {
@@ -87,6 +91,7 @@ export function CustomerDashboardClient({
           balance={loyalty.balance}
           organizationName={loyalty.organization.name}
           settings={loyaltySettings ?? null}
+          orgSlug={orgSlug}
         />
       ) : null}
 
@@ -95,7 +100,7 @@ export function CustomerDashboardClient({
         onProfileChange={(next) => setProfile(next)}
       />
 
-      <RecentOrdersCard recentOrders={recentOrders} />
+      <RecentOrdersCard recentOrders={recentOrders} orgSlug={orgSlug} />
     </div>
   );
 }
@@ -296,10 +301,12 @@ function LoyaltySummaryCard({
   balance,
   organizationName,
   settings,
+  orgSlug,
 }: {
   balance: number;
   organizationName: string;
   settings: PublicLoyaltySettings | null;
+  orgSlug: string | null;
 }) {
   const threshold = settings?.min_points_to_redeem ?? 0;
   const progress =
@@ -356,7 +363,7 @@ function LoyaltySummaryCard({
       ) : null}
 
       <Link
-        href="/account/loyalty"
+        href={accountHref("/account/loyalty", orgSlug)}
         className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary-foreground px-4 text-sm font-bold text-primary transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary-foreground/60"
       >
         Puan geçmişim
@@ -371,15 +378,17 @@ function LoyaltySummaryCard({
 
 function RecentOrdersCard({
   recentOrders,
+  orgSlug,
 }: {
   recentOrders: CustomerDashboardClientProps["recentOrders"];
+  orgSlug: string | null;
 }) {
   return (
     <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
       <header className="flex items-center justify-between gap-2">
         <h2 className="font-heading text-lg font-bold text-text">Siparişler</h2>
         <Link
-          href="/account/orders"
+          href={accountHref("/account/orders", orgSlug)}
           className="text-sm font-semibold uppercase tracking-wider text-muted transition hover:text-primary"
         >
           Önizleme
@@ -388,7 +397,10 @@ function RecentOrdersCard({
       {recentOrders.length === 0 ? (
         <p className="mt-3 text-base text-muted">
           Henüz sipariş vermediniz.{" "}
-          <Link href="/" className="font-medium text-primary hover:underline">
+          <Link
+            href={orgSlug ? `/m/${orgSlug}` : "/"}
+            className="font-medium text-primary hover:underline"
+          >
             Menüden başlayın
           </Link>
           .

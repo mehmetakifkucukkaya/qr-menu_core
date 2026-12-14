@@ -163,6 +163,7 @@ export function MenuViewClient({
         locale={locale}
         headerInitial={headerInitial}
         headerLoyaltyBalance={headerLoyaltyBalance}
+        businessSlug={businessSlug}
       />
 
       {children}

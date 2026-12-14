@@ -7,7 +7,11 @@
  */
 
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Mail } from "lucide-react";
+
+import { fetchCustomerProfileOrNull } from "@/lib/api-account";
 
 import { MagicLinkLoginForm } from "../_components/MagicLinkLoginForm";
 
@@ -18,8 +22,25 @@ interface PageProps {
   searchParams: { next?: string };
 }
 
-export default function LoginPage({ searchParams }: PageProps) {
+function readCookieHeader(): string {
+  return cookies()
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
+}
+
+export default async function LoginPage({ searchParams }: PageProps) {
   const next = typeof searchParams?.next === "string" ? searchParams.next : "/account";
+
+  // A customer who already has a session has nothing to do here — send
+  // them to the page they came from (the tenant is kept in `next`).
+  const profile = await fetchCustomerProfileOrNull({
+    internal: true,
+    cookieHeader: readCookieHeader(),
+  });
+  if (profile) {
+    redirect(next);
+  }
 
   return (
     <div className="min-h-screen bg-background">

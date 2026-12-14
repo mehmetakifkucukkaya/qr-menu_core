@@ -24,6 +24,7 @@ import {
   useCustomerProfile,
   useCustomerStore,
 } from "@/lib/customer-store";
+import { accountHref } from "@/lib/account-org";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { getPublicCopy } from "@/lib/public-i18n";
 import type { LocaleCode } from "@/types/menu";
@@ -40,12 +41,16 @@ interface AccountHeaderChipProps {
   } | null;
   /** Fallback loyalty balance for the SSR / first-paint render. */
   initialLoyaltyBalance?: number;
+  /** The tenant slug of the menu this chip sits on. Carried on every
+   *  account link so the customer lands on the right business. */
+  orgSlug?: string | null;
 }
 
 export function AccountHeaderChip({
   locale = "tr",
   initialProfile,
   initialLoyaltyBalance,
+  orgSlug,
 }: AccountHeaderChipProps) {
   const copy = getPublicCopy(locale);
   const storeProfile = useCustomerProfile();
@@ -78,9 +83,10 @@ export function AccountHeaderChip({
     // Logged out (or still hydrating). Show a single "Giriş Yap" link —
     // only when customer accounts are enabled on this tenant.
     if (!customerAccountsEnabled) return null;
+    const next = encodeURIComponent(accountHref("/account", orgSlug));
     return (
       <Link
-        href="/account/login"
+        href={`/account/login?next=${next}`}
         prefetch={false}
         aria-label={copy.signInAria}
         className="inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-1.5 rounded-pill bg-surface/90 px-3 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface sm:px-3.5"
@@ -106,7 +112,7 @@ export function AccountHeaderChip({
     <div className="flex items-center gap-2">
       {showLoyalty ? (
         <Link
-          href="/account/loyalty"
+          href={accountHref("/account/loyalty", orgSlug)}
           prefetch={false}
           aria-label={copy.loyaltyPointsAria(loyaltyBalance)}
           className="hidden sm:inline-flex"
@@ -116,7 +122,7 @@ export function AccountHeaderChip({
       ) : null}
       {showAccount ? (
         <Link
-          href="/account"
+          href={accountHref("/account", orgSlug)}
           prefetch={false}
           aria-label={`${copy.myAccount} — ${profile.email}`}
           className="inline-flex h-11 items-center gap-1.5 rounded-pill bg-surface/90 px-3.5 text-sm font-semibold text-text shadow-sm ring-1 ring-black/5 backdrop-blur transition duration-200 hover:bg-surface"
