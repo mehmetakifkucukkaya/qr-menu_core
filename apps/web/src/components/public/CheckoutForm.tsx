@@ -225,37 +225,37 @@ export function CheckoutForm({
             leadingIcon={<CheckCircle2 className="h-[1.125rem] w-[1.125rem]" aria-hidden />}
             className="flex-[2]"
           >
-            {submitting
-              ? "Gönderiliyor…"
-              : paymentsEnabled
-                ? "Onayla"
-                : "Siparişi Onayla"}
+            {submitting ? "Gönderiliyor…" : "Siparişi Onayla"}
           </Button>
         </div>
       }
     >
-      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-5">
+      <form
+        id={FORM_ID}
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-5"
+      >
         {/* Sprint B3b — payment feature flag. When payments_enabled is off,
             show the "cash-only" confirmation box. (The owner-facing "upgrade
             your plan" banner used to render here too; customers must never
             see it - ANALYSIS_1 F-15.) */}
         {!paymentsEnabled ? (
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-warning/25 bg-warning-soft p-4 text-warning transition-colors hover:border-warning/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-warning">
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface-low p-4 text-text transition-colors hover:bg-surface-high has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary">
             <input
               type="checkbox"
               checked={cashOnlyConfirmed}
               onChange={(e) => setCashOnlyConfirmed(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded-md accent-warning focus-visible:outline-none"
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded-md accent-primary focus-visible:outline-none"
               aria-describedby="cash-only-hint"
             />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">
+              <span className="flex items-center gap-1.5 text-base font-semibold">
                 <Banknote className="h-4 w-4" aria-hidden />
                 Kapıda nakit ödeme
               </span>
               <span
                 id="cash-only-hint"
-                className="mt-1 block text-[0.8125rem] leading-snug"
+                className="mt-1 block text-sm leading-snug text-muted"
               >
                 Bu işletme online ödeme almıyor — siparişinizi teslim alırken
                 kasada nakit olarak ödeyeceksiniz. Onaylıyor musunuz?
@@ -264,21 +264,24 @@ export function CheckoutForm({
           </label>
         ) : null}
 
-        {/* Order summary */}
+        {/* Order summary — under the fields, as in the reference design. */}
         <section
           aria-label="Sipariş özeti"
-          className="rounded-2xl bg-surface-low p-4"
+          className="order-1 rounded-2xl bg-surface-low p-4"
         >
-          <ul className="space-y-2 text-sm">
+          <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-muted">
+            Sipariş Özeti
+          </h3>
+          <ul className="mt-3 divide-y divide-border/70">
             {items.map((i) => (
               <li
                 key={i.menuItemId}
-                className="flex items-baseline justify-between gap-3"
+                className="flex items-baseline justify-between gap-3 py-2 text-base"
               >
                 <span className="min-w-0 truncate text-text">
                   {i.quantity} × {i.name}
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums text-text">
+                <span className="shrink-0 font-heading font-semibold tabular-nums text-text">
                   {formatPrice(
                     (Number.parseFloat(i.price) * i.quantity).toFixed(2),
                     i.currency,
@@ -287,9 +290,9 @@ export function CheckoutForm({
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex items-baseline justify-between border-t border-border-strong/70 pt-3">
-            <span className="text-sm font-medium text-muted">Toplam</span>
-            <span className="font-heading text-2xl font-semibold tabular-nums text-primary">
+          <div className="mt-2 flex items-baseline justify-between border-t border-border-strong/70 pt-3">
+            <span className="text-base font-semibold text-text">Toplam</span>
+            <span className="font-heading text-2xl font-semibold tabular-nums text-text">
               {formatPrice(totalAmount.toFixed(2), cur)}
             </span>
           </div>
@@ -304,7 +307,7 @@ export function CheckoutForm({
               </span>
             </div>
           ) : null}
-          <p className="mt-3 text-xs leading-snug text-muted">
+          <p className="mt-3 text-sm leading-snug text-muted">
             Toplam tutar işletme tarafından onaylanır; nihai tutar sipariş
             onayında görüntülenir.
           </p>
@@ -347,36 +350,34 @@ export function CheckoutForm({
               autoComplete="name"
             />
           </Field>
-          <Field
-            label="Telefon"
-            htmlFor={phoneId}
-            required
-            hint="İşletme siparişiniz için sizi arayabilir."
-          >
-            <Input
-              id={phoneId}
-              type="tel"
-              inputMode="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Telefon"
+              htmlFor={phoneId}
               required
-              placeholder="+90 532 555 0123"
-              autoComplete="tel"
-            />
-          </Field>
-          <Field
-            label="Masa No"
-            htmlFor={tableId}
-            hint="İsterseniz boş bırakabilirsiniz."
-          >
-            <Input
-              id={tableId}
-              value={tableNumber}
-              onChange={(e) => setTableNumber(e.target.value)}
-              placeholder="örn. 4"
-              inputMode="text"
-            />
-          </Field>
+              hint="İşletme sizi arayabilir."
+            >
+              <Input
+                id={phoneId}
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                placeholder="+90 532 555 0123"
+                autoComplete="tel"
+              />
+            </Field>
+            <Field label="Masa No" htmlFor={tableId} hint="İsteğe bağlı.">
+              <Input
+                id={tableId}
+                value={tableNumber}
+                onChange={(e) => setTableNumber(e.target.value)}
+                placeholder="örn. 4"
+                inputMode="text"
+              />
+            </Field>
+          </div>
           <Field label="Sipariş Notu" htmlFor={notesId}>
             <Textarea
               id={notesId}
@@ -391,7 +392,7 @@ export function CheckoutForm({
         {error ? (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+            className="order-2 flex items-start gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>{error}</span>

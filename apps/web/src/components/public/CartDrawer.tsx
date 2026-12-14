@@ -98,9 +98,11 @@ export function CartDrawer({
         footer={
           items.length > 0 ? (
             <div className="space-y-3.5">
-              <div className="flex items-baseline justify-between">
+              {/* Totals in a recessed box, like the reference design: the
+                  amount stays readable without competing with the CTA. */}
+              <div className="flex items-baseline justify-between gap-3 rounded-xl bg-surface-low px-4 py-3">
                 <span className="text-sm font-medium text-muted">{copy.total}</span>
-                <span className="font-heading text-2xl font-semibold tabular-nums text-primary">
+                <span className="font-heading text-xl font-semibold tabular-nums text-primary">
                   {formatPrice(totalAmount.toFixed(2), cur)}
                 </span>
               </div>
@@ -132,7 +134,7 @@ export function CartDrawer({
         {items.length === 0 ? (
           <EmptyCart locale={locale} />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border/70">
             {items.map((item) => {
               const cat = catalogLookup?.[item.menuItemId];
               const thumb = item.image ?? cat?.image ?? null;
@@ -145,20 +147,25 @@ export function CartDrawer({
                       alt=""
                       aria-hidden
                       thumbnail
-                      wrapperClassName="h-16 w-16 shrink-0 rounded-xl"
+                      wrapperClassName="h-20 w-20 shrink-0 rounded-xl shadow-xs ring-1 ring-inset ring-black/10"
                     />
                   ) : null}
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <p className="line-clamp-2 font-semibold leading-snug text-text">
                         {item.name}
+                        {item.quantity > 1 ? (
+                          <span className="ml-1.5 text-muted">
+                            ×{item.quantity}
+                          </span>
+                        ) : null}
                       </p>
                       <span className="shrink-0 font-semibold tabular-nums text-primary">
                         {formatPrice(subtotal.toFixed(2), item.currency)}
                       </span>
                     </div>
                     <p className="mt-0.5 text-sm tabular-nums text-muted">
-                      {formatPrice(item.price, item.currency)}
+                      {copy.unitPrice}: {formatPrice(item.price, item.currency)}
                     </p>
                     <CartLineNote
                       itemName={item.name}
@@ -166,14 +173,14 @@ export function CartDrawer({
                       onChange={(note) => updateNotes(item.menuItemId, note)}
                     />
                     <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <div className="flex h-10 items-center rounded-pill bg-surface-low ring-1 ring-border">
+                      <div className="flex h-11 items-center rounded-pill bg-surface-low ring-1 ring-border">
                         <button
                           type="button"
                           onClick={() =>
                             updateQuantity(item.menuItemId, item.quantity - 1)
                           }
                           aria-label={copy.decrease}
-                          className="flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
                         >
                           <Minus className="h-4 w-4" aria-hidden />
                         </button>
@@ -189,7 +196,7 @@ export function CartDrawer({
                             updateQuantity(item.menuItemId, item.quantity + 1)
                           }
                           aria-label={copy.increase}
-                          className="flex h-10 w-10 items-center justify-center rounded-full text-primary transition hover:bg-surface-high active:scale-90"
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90 active:scale-90"
                         >
                           <Plus className="h-4 w-4" aria-hidden />
                         </button>
@@ -198,10 +205,10 @@ export function CartDrawer({
                         type="button"
                         onClick={() => remove(item.menuItemId)}
                         aria-label={copy.removeFromCartAria(item.name)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted transition hover:bg-danger-soft hover:text-danger"
+                        title={copy.removeFromCart}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-outline transition hover:bg-danger-soft hover:text-danger"
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                        {copy.removeFromCart}
+                        <Trash2 className="h-[1.125rem] w-[1.125rem]" aria-hidden />
                       </button>
                     </div>
                   </div>

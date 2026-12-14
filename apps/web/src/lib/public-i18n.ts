@@ -31,6 +31,8 @@ export interface PublicCopy {
   emptyCartTitle: string;
   emptyCartHint: string;
   total: string;
+  unitPrice: string;
+  vatIncluded: string;
   goToCart: string;
   placeOrder: string;
   ordersDisabled: string;
@@ -89,6 +91,8 @@ const TR_COPY: PublicCopy = {
   emptyCartHint:
     'Menüden beğendiğiniz ürünleri ekleyin, "Sipariş Ver" ile tamamlayalım.',
   total: "Toplam",
+  unitPrice: "Birim",
+  vatIncluded: "KDV dahil",
   goToCart: "Sepete Git",
   placeOrder: "Sipariş Ver",
   ordersDisabled: "Sipariş verme bu pakete dahil değil.",
@@ -147,6 +151,8 @@ const EN_COPY: PublicCopy = {
   emptyCartHint:
     'Add your favourite dishes from the menu, then tap "Place Order".',
   total: "Total",
+  unitPrice: "Unit",
+  vatIncluded: "VAT included",
   goToCart: "View Cart",
   placeOrder: "Place Order",
   ordersDisabled: "Online ordering is not enabled on this plan.",
