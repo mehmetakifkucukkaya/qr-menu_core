@@ -347,6 +347,8 @@ function MenuContent({
                     locale={locale}
                     onItemSelect={onItemSelect}
                     allergenNames={allergenNames}
+                    allergens={allergens}
+                    dietaryTags={dietaryTags}
                   />
                 ))}
               </div>
