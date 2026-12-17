@@ -662,7 +662,8 @@ export interface OrderHistoryAdmin {
  */
 export interface CustomerAdminProfile {
   id: number;
-  email: string;
+  /** NULL = misafir müşteri (kimlik telefon) — D-054. */
+  email: string | null;
   full_name: string;
   phone: string;
   created_at: string;
@@ -715,7 +716,8 @@ export interface CustomerAdminDetail {
  */
 export interface CustomerAdminSummary {
   id: number;
-  email: string;
+  /** NULL = misafir müşteri (kimlik telefon) — D-054. */
+  email: string | null;
   full_name: string;
   phone: string;
   is_active: boolean;

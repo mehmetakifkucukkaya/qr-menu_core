@@ -241,9 +241,12 @@ class PublicOrderCreateView(APIView):
         # account views use) and validate redemption before the
         # order is created.
         # Imports are local to avoid a circular at import time.
+        from apps.account.services import get_or_create_customer_by_phone
         from apps.account.views import get_current_customer
 
-        customer = get_current_customer(request)
+        # Puan harcama yalnızca giriş yapmış müşteriye açık: telefonu bilmek
+        # yeterli olsaydı başkasının puanı harcanabilirdi (D-054).
+        signed_in = get_current_customer(request)
         loyalty_points_to_redeem = int(
             payload.get("loyalty_points_to_redeem") or 0
         )
@@ -260,7 +263,7 @@ class PublicOrderCreateView(APIView):
 
         # If the client claims to redeem puan, we need a customer +
         # an enabled loyalty config. Otherwise treat as 400.
-        if loyalty_points_to_redeem and customer is None:
+        if loyalty_points_to_redeem and signed_in is None:
             return Response(
                 {
                     "error": {
@@ -301,6 +304,15 @@ class PublicOrderCreateView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        # Misafir sipariş: kimlik telefondur (D-054). Giriş yapmış müşteri
+        # varsa o kazanır; yoksa numaraya göre kayıt bulunur ya da açılır.
+        # Kayıt, sipariş yazıldıktan SONRA açılır — başarısız bir sipariş
+        # arkasında boş bir müşteri satırı bırakmasın.
+        customer = signed_in or get_or_create_customer_by_phone(
+            phone=payload["customer_phone"],
+            full_name=payload["customer_name"],
+        )
 
         # Attach the customer (post-create so a payment-side failure
         # never leaves a dangling FK). ``customer`` already validated.

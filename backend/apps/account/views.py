@@ -60,9 +60,8 @@ import logging
 from typing import Optional
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import F, Q, Sum
 from django.http import HttpResponse
-from django.db.models import Sum
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -593,7 +592,11 @@ class AdminCustomerListView(APIView):
         customer_ids.discard(None)
 
         qs = Customer.objects.filter(id__in=customer_ids).order_by(
-            "-last_login_at", "-created_at"
+            # Misafir kayıtları hiç giriş yapmadığı için ``last_login_at``
+            # NULL'dur; NULLS LAST olmadan Postgres DESC sıralamada misafirleri
+            # listenin tepesine taşır (D-054).
+            F("last_login_at").desc(nulls_last=True),
+            "-created_at",
         )
 
         # Step 2: optional search ?search= (email/name/phone).
@@ -603,6 +606,7 @@ class AdminCustomerListView(APIView):
                 Q(email__icontains=search)
                 | Q(full_name__icontains=search)
                 | Q(phone__icontains=search)
+                | Q(phone_normalized__icontains=search)
             )
 
         # Step 3: pre-compute balances.

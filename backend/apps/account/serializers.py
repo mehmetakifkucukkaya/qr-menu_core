@@ -67,6 +67,30 @@ class CustomerProfileUpdateSerializer(serializers.ModelSerializer):
             "phone": {"required": False, "allow_blank": True, "max_length": 20},
         }
 
+    def validate_phone(self, value: str) -> str:
+        """Telefon başka bir müşteri kaydına aitse reddet (D-054).
+
+        Misafir kayıtları telefonla eşleştiği için aynı numara iki satıra
+        bölünemez. Burada açık bir 400 döner; aksi halde kaydetme
+        ``unique_customer_phone_normalized`` kısıtına çarpıp 500 olurdu.
+        """
+        from .models import normalize_phone
+
+        normalized = normalize_phone(value)
+        if not normalized:
+            return value
+        clash = (
+            Customer.objects.filter(phone_normalized=normalized)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        )
+        if clash:
+            raise serializers.ValidationError(
+                "Bu telefon numarası başka bir müşteri kaydında. "
+                "Numarayı değiştirmek için işletmeyle iletişime geçin."
+            )
+        return value
+
 
 # ---------------------------------------------------------------------------
 # Loyalty (read shapes)

@@ -2828,3 +2828,53 @@ Bu dört yüzey bugün veri sızdırmıyor (ikinci işletmede QR/şube/PDF veris
 - `backend/apps/menu/models.py` — `MenuQuerySet`, `MenuCategoryQuerySet`, `MenuItemQuerySet` bypass'ları kaldırıldı
 - `backend/apps/menu/tests/test_menu_crud.py`, `test_category_crud.py`, `test_item_crud.py` — 8 yeni regresyon testi
 - D-008'in bypass maddesi menü/kategori/ürün için artık geçerli değil; diğer yüzeylerde duruyor (yukarıdaki tablo)
+
+---
+
+## KARAR D-054 — Misafir Sipariş Artık Müşteri Kaydı Oluşturuyor (Telefon Kimliği)
+
+**Tarih:** 2026-12-17
+
+**Bağlam:** İşlevsellik denetiminde çıkan boşluk: telefon + isimle verilen sipariş **hiçbir müşteri kaydı oluşturmuyordu**. `create_order` `customer` FK'sını hiç set etmiyor, `award_points_for_order` `order.customer_id is None` ise sessizce `None` dönüyor, admin "Müşteriler" listesi de yalnızca `Customer` satırı olanları gösteriyordu. Sonuç: yürüyen müşteri listede yok, sadakat puanı kazanamıyor, işletme "kim sipariş verdi" sorusunu yalnızca sipariş ekranından cevaplayabiliyor.
+
+Kök neden bir eksik değil, bir çelişkiydi: sipariş formu **e-posta toplamaz** (isim + telefon), `Customer` modeli ise e-postayı zorunlu ve tek kimlik kabul eder (D-025). Misafir siparişin bağlanacağı bir kimlik yoktu.
+
+**Karar 1: `Customer.email` nullable oldu.** Misafir satırı `email=NULL` ile açılır. Benzersizlik korunur — Postgres ve SQLite birden fazla NULL'a izin verir, dolayısıyla e-posta ile giriş akışı bozulmaz.
+
+**Karar 2: Eşleştirme anahtarı `phone_normalized`.** `phone` ekranda yazıldığı gibi kalır; karşılaştırma her zaman normalize biçim üzerinden yapılır (`normalize_phone`): `+90 532 000 00 00`, `0532 000 00 00` ve `5320000000` aynı kişidir. Anahtar `save()` içinde yeniden türetilir; kısmi benzersizlik koşulu (`phone_normalized != ''`) aynı numaranın iki satıra bölünmesini engeller. Numara vermeyen hesaplar koşulun dışındadır.
+
+**Karar 3: Misafir siparişte bul-ya-da-oluştur.** `get_or_create_customer_by_phone` önce numaraya bakar; kayıt varsa o satır kazanır (hesap ya da misafir fark etmez — aynı kişi, aynı puanlar), yoksa misafir satırı açar. Kayıt, sipariş **yazıldıktan sonra** açılır; başarısız sipariş arkasında boş müşteri satırı bırakmasın.
+
+**Karar 4: Puan harcama hâlâ giriş gerektirir.** Misafir kaydı otomatik bağlandığı için "telefonu bilmek" puan harcamaya yetmemeli — aksi halde başkasının puanı harcanabilirdi. `loyalty_points_to_redeem` gönderen ve giriş yapmamış istek hâlâ `400 loyalty.not_authenticated` alır ve **sipariş de müşteri kaydı da oluşmaz**.
+
+**Karar 5: Profil telefon çakışması 400 döner.** Hesabındaki numarayı başka bir müşterinin numarasıyla değiştirmek isteyen istek açık bir hata alır; aksi halde kaydetme kısmi benzersizlik koşuluna çarpıp 500 olurdu.
+
+**Doğrulama:**
+- 17 yeni test (`apps/orders/tests/test_guest_customer.py`): kayıt açılması, farklı yazımların aynı satıra düşmesi, mevcut hesaba bağlanma, reddedilen siparişin kayıt açmaması, admin listesinde görünme, normalize numarayla arama, teslimatta puan, harcamanın giriş gerektirmesi, profil çakışması.
+- **Negatif kontrol:** sipariş görünümündeki bağlama geri alınınca 6 test kırmızı, geri konunca 17/17 yeşil.
+- Canlıda: misafir sipariş → `Customer(email=NULL, phone="0532 000 00 99", phone_normalized="5320000099")`; sipariş teslim edilince **75 puan** (75,00 TL × 1,00); admin listesinde hesap müşterisiyle yan yana. Doğrulama verisi sonrasında silindi.
+- Tam paket: **1141 passed, 47 skipped, 0 failed** (15 error konteyner kaynaklı, D-053'te açıklandı).
+
+**Yakalanan tuzak: sipariş testleri throttle sayacını paylaşıyor.** `PublicOrderCreateThrottle` 20/dk/IP ve sayacı cache'te duruyor; cache testler arasında yaşıyor. Yeni testler 8 POST ekleyince `test_public_post_rejects_unavailable_items` 400 beklerken **429** almaya başladı. `apps/orders/tests/conftest.py`'ye menü testlerindeki aynı autouse cache temizliği eklendi.
+
+**Bilinen sınırlar (bilinçli, sonraya bırakıldı):**
+- Misafir **giriş yapamaz** — e-postası yok. Puanını işletme panelinde görür, kendi göremez.
+- Misafir sonradan e-postayla hesap açarsa **ayrı satır** oluşur; misafir satırındaki puanlar aktarılmaz. Birleştirme (claim) akışı ayrı bir karar.
+- Aynı numara iki farklı kişide olursa tek satırda birleşir — telefon kimliğinin doğal sonucu.
+- Telefon zaten sipariş satırında tutuluyordu; müşteri tablosuna taşınması yeni bir kişisel veri kategorisi eklemiyor, ama sadakat amacıyla işlenmesi KVKK aydınlatma metninde yer almalı.
+
+**Alternatifler:**
+- **Misafirleri siparişlerden türetip yalnızca listede göstermek** — reddedildi: kayıt ve puan olmaz, işletme "kim sipariş verdi"yi görür ama sadakat yine hesap açanlara kalır.
+- **Sipariş formunda e-posta istemek** — reddedildi: zorunlu alan dönüşümü düşürür, vermeyen yine görünmez.
+- **Sentetik e-posta ile kayıt açmak** (`misafir+<telefon>@...`) — reddedildi: kimlik modelini kirletir, magic-link gönderilemez, e-posta araması bozulur.
+
+**Sonuçlar:**
+- `backend/apps/account/models.py` — `email` nullable, `phone_normalized` + kısmi benzersizlik, `normalize_phone`
+- `backend/apps/account/migrations/0003_*`, `0004_*` — şema + mevcut satırların anahtarını dolduran veri taşınması
+- `backend/apps/account/services.py` — `get_or_create_customer_by_phone`
+- `backend/apps/account/serializers.py` — profil telefon çakışması 400
+- `backend/apps/account/views.py` — admin listesinde NULLS LAST sıralama + normalize numarayla arama
+- `backend/apps/orders/views.py` — misafir bağlama; harcama guard'ı girişe bağlı kaldı
+- `backend/apps/orders/tests/test_guest_customer.py` — 17 test; `conftest.py` — throttle cache temizliği
+- `apps/web/src/types/admin.ts`, `CustomerAdminList.tsx`, `CustomerDetailHeader.tsx` — misafir satırı null-safe
+

@@ -22,8 +22,25 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.core.cache import cache
 
 from apps.audit.context import _local, clear
+
+
+@pytest.fixture(autouse=True)
+def _clear_throttle_cache():
+    """Reset DRF's throttle counter between tests (autouse, function scope).
+
+    ``PublicOrderCreateThrottle`` is 20/min per IP and the counter lives in
+    the cache, which survives between tests in one process. Every suite that
+    posts public orders adds to the same bucket, so without this a later test
+    starts answering 429 instead of the status it asserts (D-054 regression
+    hunt: ``test_public_post_rejects_unavailable_items`` expected 400, got 429).
+    Same pattern as ``apps/menu/tests/conftest.py``.
+    """
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)

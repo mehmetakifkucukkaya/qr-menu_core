@@ -62,7 +62,13 @@ from django.utils import timezone
 
 from apps.organizations.models import Organization
 
-from .models import Customer, LoyaltySettings, LoyaltyTransaction, MagicLinkToken
+from .models import (
+    Customer,
+    LoyaltySettings,
+    LoyaltyTransaction,
+    MagicLinkToken,
+    normalize_phone,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +223,41 @@ def verify_magic_link(*, token: str) -> Customer:
 
 
 # ---------------------------------------------------------------------------
+# Guest identity (D-054)
+# ---------------------------------------------------------------------------
+def get_or_create_customer_by_phone(
+    *, phone: str, full_name: str = ""
+) -> Optional[Customer]:
+    """Resolve the customer behind ``phone``, opening a guest row if needed.
+
+    The public order form collects name + phone and no email, so a guest
+    order has no account to attach to. This resolves one by phone: an
+    existing row wins (account or guest — same person, same points), and
+    a missing one is created with ``email=None``.
+
+    Returns ``None`` when there is no usable number — nothing to match on,
+    and the order stays unlinked rather than piling up empty rows.
+
+    Race safety: ``unique_customer_phone_normalized`` stops two concurrent
+    orders from opening two rows for the same number; ``get_or_create``
+    re-reads on ``IntegrityError``.
+    """
+    normalized = normalize_phone(phone)
+    if not normalized:
+        return None
+
+    customer, _ = Customer.objects.get_or_create(
+        phone_normalized=normalized,
+        defaults={
+            "email": None,
+            "phone": (phone or "").strip(),
+            "full_name": (full_name or "").strip(),
+        },
+    )
+    return customer
+
+
+# ---------------------------------------------------------------------------
 # Loyalty services
 # ---------------------------------------------------------------------------
 def award_points_for_order(order) -> Optional[LoyaltyTransaction]:
@@ -228,7 +269,8 @@ def award_points_for_order(order) -> Optional[LoyaltyTransaction]:
     same Order catches ``IntegrityError`` and returns ``None``.
 
     Returns ``None`` if loyalty is disabled for the org, the order has
-    no linked customer (guest checkout), or the order isn't paid-amount
+    no linked customer (numara verilmemiş sipariş — D-054'ten sonra
+    misafir siparişler de bağlanır), or the order isn't paid-amount
     positive. Otherwise returns the persisted ``LoyaltyTransaction``.
     """
     if order.customer_id is None:

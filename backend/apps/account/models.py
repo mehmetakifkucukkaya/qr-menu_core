@@ -43,16 +43,42 @@ from django.db import models
 from django.utils import timezone
 
 
+def normalize_phone(raw: str) -> str:
+    """Reduce a phone number to its matching key (D-054).
+
+    ``"+90 532 000 00 00"``, ``"0532 000 00 00"`` and ``"5320000000"``
+    all collapse to ``"5320000000"`` so the same person is not split
+    into two customer rows by punctuation or by how they typed the
+    country code. An empty number returns ``""`` — those rows sit
+    outside the partial unique constraint.
+    """
+    digits = "".join(ch for ch in (raw or "") if ch.isdigit())
+    if len(digits) == 12 and digits.startswith("90"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits[:20]
+
+
 # ---------------------------------------------------------------------------
 # Customer + magic-link token
 # ---------------------------------------------------------------------------
 class Customer(models.Model):
     """An end-customer account.
 
-    Email is the canonical identity — unique, lowercased on save via
-    ``EmailField`` + service-level normalization. ``password`` is
-    intentionally absent: customers sign in via the magic-link flow
-    only (D-025).
+    Two kinds of row live here (D-054):
+
+    * **Hesap** — ``email`` dolu, magic-link ile giriş yapar (D-025).
+    * **Misafir** — ``email`` boş (NULL), kimlik telefondur. Sipariş
+      formu e-posta toplamadığı için misafir siparişler bu satırlara
+      bağlanır; böylece müşteri listesinde görünür ve teslimatta puan
+      kazanır. Misafir giriş yapamaz — puanını işletme panelinde
+      görür, hesap açarsa ayrı bir satır oluşur.
+
+    ``phone_normalized`` eşleştirme anahtarıdır: ``phone`` ekranda
+    yazıldığı gibi kalır, karşılaştırma her zaman normalize biçim üzerinden
+    yapılır ("+90 532 000 00 00" ile "0532 000 00 00" aynı kişidir).
+    Boş bırakılan numaralar kısmi benzersizlik koşulunun dışındadır.
 
     The model is intentionally organization-agnostic. Tenant isolation
     comes from the relationships (``Order.customer``,
@@ -62,10 +88,22 @@ class Customer(models.Model):
 
     email = models.EmailField(
         unique=True,
-        help_text="Lowercased on save; canonical sign-in identity.",
+        null=True,
+        blank=True,
+        help_text=(
+            "Lowercased on save; canonical sign-in identity. NULL = misafir "
+            "müşteri (kimlik telefon)."
+        ),
     )
     full_name = models.CharField(max_length=120, blank=True, default="")
     phone = models.CharField(max_length=20, blank=True, default="")
+    phone_normalized = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Yalnızca rakam, ülke/şehir kodu atılmış. Eşleştirme anahtarı.",
+    )
 
     is_active = models.BooleanField(
         default=True,
@@ -84,9 +122,25 @@ class Customer(models.Model):
             models.Index(fields=("email",)),
             models.Index(fields=("-last_login_at",)),
         ]
+        constraints = [
+            # Aynı telefon iki misafir kaydına bölünmesin — eşzamanlı iki
+            # siparişte yarış olsa bile DB bunu engeller. Boş numara
+            # (numara vermeyen hesap) koşulun dışında.
+            models.UniqueConstraint(
+                fields=("phone_normalized",),
+                condition=~models.Q(phone_normalized=""),
+                name="unique_customer_phone_normalized",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        # ``phone`` her yazıldığında eşleştirme anahtarı yeniden türetilir;
+        # böylece admin panelinden numara düzeltildiğinde kayıt bölünmez.
+        self.phone_normalized = normalize_phone(self.phone)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:  # pragma: no cover
-        return self.email
+        return self.email or self.phone or f"müşteri #{self.pk}"
 
 
 class MagicLinkToken(models.Model):

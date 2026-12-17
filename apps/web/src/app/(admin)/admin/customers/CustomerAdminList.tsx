@@ -88,7 +88,7 @@ export function CustomerAdminList({
         <table className="table-stack w-full table-auto border-collapse text-left">
           <thead className="bg-background text-xs uppercase tracking-wider text-muted">
             <tr>
-              <th className="px-4 py-2 font-medium">E-posta</th>
+              <th className="px-4 py-2 font-medium">Müşteri</th>
               <th className="px-4 py-2 font-medium">Ad Soyad</th>
               <th className="px-4 py-2 font-medium">Telefon</th>
               <th className="px-4 py-2 text-center font-medium">Puan</th>
@@ -107,8 +107,13 @@ export function CustomerAdminList({
                     href={`/admin/customers/${c.id}`}
                     className="font-medium text-primary hover:underline"
                   >
-                    {c.email}
+                    {c.email ?? c.phone ?? "Misafir müşteri"}
                   </Link>
+                  {!c.email ? (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-muted/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                      Misafir
+                    </span>
+                  ) : null}
                   {!c.is_active ? (
                     <span className="ml-2 inline-flex items-center rounded-full bg-muted/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Pasif

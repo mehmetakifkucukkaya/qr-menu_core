@@ -99,12 +99,12 @@ export function CustomerDetailHeader({
               Müşteri
             </p>
             <h1 className="mt-1 font-heading text-2xl font-bold text-text">
-              {customer.full_name || customer.email}
+              {customer.full_name || customer.email || customer.phone || "Misafir müşteri"}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5" aria-hidden />
-                {customer.email}
+                {customer.email ?? "e-posta yok (misafir)"}
               </span>
               {customer.phone ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -328,7 +328,7 @@ export function CustomerDetailHeader({
 
       <LoyaltyAdjustDialog
         customerId={customer.id}
-        customerName={customer.full_name || customer.email}
+        customerName={customer.full_name || customer.email || customer.phone || "Misafir müşteri"}
         currentBalance={loyalty.loyalty_balance}
         csrfToken={csrfToken}
       />
