@@ -84,9 +84,19 @@ class MenuQuerySet(models.QuerySet):
         )
 
     def for_user(self, user):
-        if getattr(user, "is_platform_admin", False):
-            return self.all()
-        return self.filter(organization__memberships__user=user, organization__memberships__is_active=True).distinct()
+        # Tenant kapsamı: yalnızca kullanıcının aktif üyeliği olan
+        # organizasyonların menüleri. Platform yöneticisi bypass'ı bilerek
+        # kaldırıldı: admin paneli tek bir işletmenin panelidir ve panel
+        # özeti (audit.summary) ile sipariş/mutfak uçları zaten organizasyon
+        # bazlıdır (D-022). Bypass yüzünden menü listesi başka işletmenin
+        # menüsünü gösteriyor, panel ise saymıyordu. Acil müdahale için
+        # Django admin duruyor. Bu queryset detay ucunun da kaynağı olduğu
+        # için başka işletmenin menüsü 404 döner; nesne izni ayrıca
+        # IsMenuOrganizationMember'da.
+        return self.filter(
+            organization__memberships__user=user,
+            organization__memberships__is_active=True,
+        ).distinct()
 
 
 class Menu(TimeStampedModel):
@@ -177,9 +187,13 @@ class MenuCategoryQuerySet(models.QuerySet):
         return self.filter(parent__isnull=True)
 
     def for_user(self, user):
-        if getattr(user, "is_platform_admin", False):
-            return self.all()
-        return self.filter(menu__organization__memberships__user=user, menu__organization__memberships__is_active=True).distinct()
+        # D-053: menü listesiyle aynı tenant kapsamı. Platform yöneticisi
+        # bypass'ı kaldırıldı — başka işletmenin menüsü 404 dönerken o menünün
+        # kategorileri hâlâ okunabiliyordu (tutarsızlık + veri sızıntısı).
+        return self.filter(
+            menu__organization__memberships__user=user,
+            menu__organization__memberships__is_active=True,
+        ).distinct()
 
 
 class MenuCategory(TimeStampedModel):
@@ -273,9 +287,13 @@ class MenuItemQuerySet(models.QuerySet):
         return self.filter(is_active=True, is_available=True)
 
     def for_user(self, user):
-        if getattr(user, "is_platform_admin", False):
-            return self.all()
-        return self.filter(menu__organization__memberships__user=user, menu__organization__memberships__is_active=True).distinct()
+        # D-053: menü listesiyle aynı tenant kapsamı. Platform yöneticisi
+        # bypass'ı kaldırıldı — başka işletmenin menüsü 404 dönerken o menünün
+        # ürünleri hâlâ okunabiliyordu (tutarsızlık + veri sızıntısı).
+        return self.filter(
+            menu__organization__memberships__user=user,
+            menu__organization__memberships__is_active=True,
+        ).distinct()
 
 
 class MenuItem(TimeStampedModel):

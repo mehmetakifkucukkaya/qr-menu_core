@@ -60,6 +60,90 @@ def test_list_menus_tenant_scoped(api_client, org_a, org_b):
     assert menu_b.id not in ids
 
 
+def test_platform_admin_sees_only_their_own_menus(api_client, admin_user, org_a, org_b):
+    """Platform yöneticisi de yalnızca üyesi olduğu işletmenin menüsünü görür.
+
+    D-053: menü listesi tenant kapsamına alındı, bypass kaldırıldı. Panel özeti
+    (``audit.summary``) ilk aktif üyeliğin organizasyonunu sayıyor; liste de
+    aynı kapsamda olmalı — aksi halde panel "1 yayında" derken liste iki menü
+    gösteriyordu.
+    """
+    from apps.accounts.models import Membership, MembershipRole
+    from apps.menu.models import Menu
+
+    Membership.objects.create(
+        user=admin_user, organization=org_a, role=MembershipRole.OWNER
+    )
+    menu_a = Menu.objects.create(
+        organization=org_a, name="A Menu", slug="a-menu", is_active=True
+    )
+    menu_b = Menu.objects.create(
+        organization=org_b, name="B Menu", slug="b-menu", is_active=True
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+    response = api_client.get("/api/v1/admin/menus/")
+    assert response.status_code == 200
+    ids = [r["id"] for r in response.json()["data"]["results"]]
+    assert ids == [menu_a.id]
+    assert menu_b.id not in ids
+
+
+def test_platform_admin_cannot_open_another_tenants_menu(api_client, admin_user, org_a, org_b):
+    """Başka işletmenin menüsü detayda da 404 döner — varlık sızmaz."""
+    from apps.accounts.models import Membership, MembershipRole
+    from apps.menu.models import Menu
+
+    Membership.objects.create(
+        user=admin_user, organization=org_a, role=MembershipRole.OWNER
+    )
+    menu_b = Menu.objects.create(
+        organization=org_b, name="B Menu", slug="b-menu", is_active=True
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+    response = api_client.get(f"/api/v1/admin/menus/{menu_b.id}/")
+    assert response.status_code == 404
+
+
+def test_platform_admin_without_membership_sees_no_menus(api_client, admin_user, org_a):
+    """Hiç üyeliği olmayan platform yöneticisi boş liste görür.
+
+    Acil müdahale için Django admin duruyor; menü listesi tenant kapsamında.
+    """
+    from apps.menu.models import Menu
+
+    Menu.objects.create(
+        organization=org_a, name="A Menu", slug="a-menu", is_active=True
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+    response = api_client.get("/api/v1/admin/menus/")
+    assert response.status_code == 200
+    assert response.json()["data"]["results"] == []
+
+
+def test_platform_admin_with_deactivated_membership_sees_no_menus(api_client, admin_user, org_a):
+    """Pasif üyelik menüyü göstermez (D-022 ile aynı kural)."""
+    from apps.accounts.models import Membership, MembershipRole
+    from apps.menu.models import Menu
+
+    Membership.objects.create(
+        user=admin_user,
+        organization=org_a,
+        role=MembershipRole.OWNER,
+        is_active=False,
+    )
+    Menu.objects.create(
+        organization=org_a, name="A Menu", slug="a-menu", is_active=True
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+    response = api_client.get("/api/v1/admin/menus/")
+    assert response.status_code == 200
+    assert response.json()["data"]["results"] == []
+
+
 def test_update_menu_publish_sets_published_at(api_client, org_a, menu):
     """PATCH is_active=True sets published_at on first activation."""
     # Deactivate first

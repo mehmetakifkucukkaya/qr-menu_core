@@ -2776,3 +2776,55 @@ Aynı ekranda aynı etiketli iki birincil düğme vardı (sayfa başlığında v
 **Sonuçlar:**
 - `docs/DESIGN_SYSTEM.md`'deki tipografi bölümü değişmedi: token adları (`--font-heading`, `--font-body`) aynı kaldı, yalnızca **yükleme** yöntemi değişti; özel mülk üzerinden tüketilen tüm yerler etkilenmedi.
 
+---
+
+## KARAR D-053 — Menü, Kategori ve Ürün Listeleri Tenant Kapsamına Alındı
+
+**Tarih:** 2026-12-17
+
+**Bağlam:** Çalışan uygulamada uçtan uca test yapılırken (menü → sepete ekleme → sipariş onayı → müşteri takip → mutfak panosu → panel) tek gerçek kusur admin panelindeki sayı çelişkisiydi: panel **"MENÜ 1 yayında"** diyor, Menüler listesi **iki** yayında menü gösteriyordu. İkisi de aynı veritabanında doğruydu — çelişki veride değil, kapsam tanımındaydı:
+
+- Panel `apps/audit/views.py:90` ile **ilk aktif üyeliğin** organizasyonunu sayıyor → 1
+- Liste `apps/menu/views.py:99` → `Menu.objects.for_user()` → `apps/menu/models.py:86` platform yöneticisine `self.all()` dönüyordu → 2
+
+D-008 `is_platform_admin` için tenant isolation bypass'ını öngörüyordu; D-022 ise sipariş/mutfak uçlarının bypass'sız ve `audit.summary` ile tutarlı olmasını söylüyordu. Menü listesi D-008 tarafında kalmıştı, panel ise D-022 tarafındaydı.
+
+**Karar 1:** `MenuQuerySet.for_user` içindeki platform yöneticisi bypass'ı kaldırıldı. Metot artık yalnızca `organization__memberships__user=user, organization__memberships__is_active=True` filtresiyle `.distinct()` dönüyor. Değişiklik view katmanında değil **queryset'te** yapıldı; böylece liste, detay ve `CategoriesReorderView` aynı kapsamı paylaşıyor.
+
+**Karar 2:** Aynı bypass `MenuCategoryQuerySet.for_user` ve `MenuItemQuerySet.for_user` içinden de kaldırıldı. Sebep: Karar 1'den sonra menü 6 **404** dönerken o menünün kategorisi ve ürünü hâlâ okunabiliyordu — hem tutarsız, hem de başka işletmenin verisini sızdıran bir yüzey. Artık üç yüzey aynı kapsamı paylaşıyor: menü yoksa kategorisi de ürünü de yok.
+
+**Doğrulama:**
+- Canlı veritabanı: menü 5 (org 1 "Modern Cafe"), menü 6 (org 2 "TestX"); `admin@modern-cafe.local` süper kullanıcı, tek üyelik org 1.
+- API (menü): `GET /api/v1/admin/menus/` 2 → **1**; `GET /api/v1/admin/menus/6/` 200 → **404**.
+- API (kategori/ürün): `?menu=6` 200 + 1 kayıt → 200 + **0 kayıt**; `/api/v1/admin/categories/16/` ve `/api/v1/admin/menu-items/52/` 200 → **404**. Kendi işletmesinde `?menu=5` → 5 kategori, değişmedi.
+- Tarayıcıda doğrulandı: Menüler sayfası artık yalnızca "Modern Cafe Menü" gösteriyor, panel ile liste aynı sayıyı söylüyor.
+- **Negatif kontrol:** 8 yeni test eski kodda 8/8 kırmızı, yeni kodda 8/8 yeşil (`test_menu_crud.py`, `test_category_crud.py`, `test_item_crud.py`).
+- Tam paket: **1124 passed, 47 skipped, 0 failed**. 15 error konteyner kaynaklı: `tests/test_agency_runbook.py` ve `tests/test_kitchen_guide.py` repo kökündeki `docs/` dosyalarını arıyor, konteynerde yalnızca `backend/` mount'lu.
+
+**Yakalanan tuzak: konteynerde pytest yanlış ayarla koşuyor.**
+Dev backend konteynerinde `DJANGO_SETTINGS_MODULE=config.settings.local` ortam değişkeni set. pytest-django 4.9'da öncelik sırası `--ds` > **ortam değişkeni** > `pyproject.toml` ini ayarı olduğu için, konteynerde `pytest` çalıştırmak `pyproject.toml`'daki `config.settings.test` ayarını **eziyor** ve testler local ayarlarla koşuyor: ödeme kapalı, plan `basic`, kayıt kapalı. İlk koşu bu yüzden 158 başarısız test gösterdi — kodda değil, ayarda. Doğru komut: `docker exec qrmenu-backend python -m pytest --ds=config.settings.test`.
+
+**Kapsam dışı (dokunulmadı) — aynı bypass hâlâ duruyor:**
+| Yüzey | Yer | Bugünkü durum |
+|---|---|---|
+| QR | `apps/qr/models.py:45` | bypass duruyor; bugün sızdırma yok (6 QR'ın hepsi org 1) |
+| Şube | `apps/branches/models.py:17` | bypass duruyor; bugün sızdırma yok |
+| PDF taslak/öğe | `apps/pdf_import/models.py:41,159` | bypass duruyor; bugün sızdırma yok |
+| QR formu | `apps/qr/serializers.py:97-100` | platform yöneticisine tüm org/şube/menü seçenekleri açık |
+| İşletmeler | `apps/organizations/models.py:17` | **bilerek** duruyor — ajans paneli bunu kullanıyor, testi var |
+
+Bu dört yüzey bugün veri sızdırmıyor (ikinci işletmede QR/şube/PDF verisi yok), ama ikinci bir işletme veri girdiğinde aynı sınıf hataya dönerler.
+
+**Yan etkiler:**
+- Hiç üyeliği olmayan platform yöneticisi menü, kategori ve ürün listelerinde boş liste görür. Acil müdahale için Django admin duruyor.
+- Başka işletmenin menüsünde kategori sıralama (`CategoriesReorderView`) ve ürün sıralama (`ItemsReorderView`) artık 404 döner.
+
+**Alternatifler:**
+- **Panel özetini genişletmek** (panel de tüm işletmeleri saysın) — reddedildi: panel tek bir işletmenin paneli; ajans görünümü ayrı bir yüzey.
+- **Aktif işletme seçici eklemek** — reddedildi: V1 kapsamı dışında, ikinci bir ürün kararı.
+- **Sadece arayüz etiketini düzeltmek** — reddedildi: çelişki veri katmanında; etiketle gizlenemez.
+
+**Sonuçlar:**
+- `backend/apps/menu/models.py` — `MenuQuerySet`, `MenuCategoryQuerySet`, `MenuItemQuerySet` bypass'ları kaldırıldı
+- `backend/apps/menu/tests/test_menu_crud.py`, `test_category_crud.py`, `test_item_crud.py` — 8 yeni regresyon testi
+- D-008'in bypass maddesi menü/kategori/ürün için artık geçerli değil; diğer yüzeylerde duruyor (yukarıdaki tablo)

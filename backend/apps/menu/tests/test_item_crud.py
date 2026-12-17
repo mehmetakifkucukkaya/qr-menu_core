@@ -175,3 +175,62 @@ def test_item_must_belong_to_same_menu_as_category(api_client, org_a, menu, cate
     )
     assert response.status_code == 400
     assert "category_id" in response.json()
+
+
+def test_platform_admin_sees_only_their_own_items(api_client, admin_user, org_a, org_b):
+    """D-053: platform yöneticisi başka işletmenin ürününü göremez.
+
+    Menü 404 dönerken o menünün ürünleri bypass yüzünden okunabiliyordu.
+    """
+    from apps.accounts.models import Membership, MembershipRole
+    from apps.menu.models import Menu, MenuCategory, MenuItem
+
+    Membership.objects.create(
+        user=admin_user, organization=org_a, role=MembershipRole.OWNER
+    )
+    menu_a = Menu.objects.create(
+        organization=org_a, name="A Menu", slug="a-menu", is_active=True
+    )
+    menu_b = Menu.objects.create(
+        organization=org_b, name="B Menu", slug="b-menu", is_active=True
+    )
+    cat_a = MenuCategory.objects.create(menu=menu_a, name="A Kategori")
+    cat_b = MenuCategory.objects.create(menu=menu_b, name="B Kategori")
+    item_a = MenuItem.objects.create(
+        menu=menu_a, category=cat_a, name="A Ürün", price=Decimal("10.00")
+    )
+    item_b = MenuItem.objects.create(
+        menu=menu_b, category=cat_b, name="B Ürün", price=Decimal("20.00")
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+
+    response = api_client.get("/api/v1/admin/menu-items/")
+    assert response.status_code == 200
+    ids = [r["id"] for r in response.json()["data"]["results"]]
+    assert ids == [item_a.id]
+
+    response = api_client.get(f"/api/v1/admin/menu-items/?menu={menu_b.id}")
+    assert response.status_code == 200
+    assert response.json()["data"]["results"] == []
+
+    response = api_client.get(f"/api/v1/admin/menu-items/{item_b.id}/")
+    assert response.status_code == 404
+
+
+def test_platform_admin_without_membership_sees_no_items(api_client, admin_user, org_a):
+    """Üyeliği olmayan platform yöneticisi hiçbir ürün görmez."""
+    from apps.menu.models import Menu, MenuCategory, MenuItem
+
+    menu_a = Menu.objects.create(
+        organization=org_a, name="A Menu", slug="a-menu", is_active=True
+    )
+    cat_a = MenuCategory.objects.create(menu=menu_a, name="A Kategori")
+    MenuItem.objects.create(
+        menu=menu_a, category=cat_a, name="A Ürün", price=Decimal("10.00")
+    )
+
+    _login(api_client, admin_user.email, password="test-pass-123")
+    response = api_client.get("/api/v1/admin/menu-items/")
+    assert response.status_code == 200
+    assert response.json()["data"]["results"] == []
