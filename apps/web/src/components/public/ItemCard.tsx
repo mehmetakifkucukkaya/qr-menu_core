@@ -9,6 +9,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { useCartStore } from "@/lib/cart-store";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
+import { isEditorialDuplicateTag } from "@/lib/menu-filter";
 import { getPublicCopy } from "@/lib/public-i18n";
 import type {
   LocaleCode,
@@ -132,8 +133,13 @@ export function ItemCard({
 
   // Chip row: the tenant's dietary tags and allergens first (they are the
   // information a guest scans for), then the editorial badges.
-  const itemDietary = dietaryTags.filter((tag) =>
-    (item.dietary_tags ?? []).includes(tag.code),
+  // The catalogue also exposes "popular" / "new" as dietary tags; when the
+  // matching editorial badge is on the card the chip would print the same
+  // word twice ("Popüler" next to "Popüler"), so it is dropped here.
+  const itemDietary = dietaryTags.filter(
+    (tag) =>
+      (item.dietary_tags ?? []).includes(tag.code) &&
+      !isEditorialDuplicateTag(tag.code, item),
   );
   const itemAllergens = allergens.filter((allergen) =>
     (item.allergens ?? []).includes(allergen.code),
