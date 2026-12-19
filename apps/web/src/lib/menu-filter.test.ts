@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   collectUsedDietaryTags,
   filterMenuCategories,
+  isEditorialDuplicateTag,
 } from "./menu-filter.ts";
 
 const CATEGORIES = [
@@ -101,4 +102,19 @@ test("filterMenuCategories returns empty array when nothing matches", () => {
     activeTags: ["vegan"],
   });
   assert.deepEqual(none, []);
+});
+
+test("isEditorialDuplicateTag flags a dietary tag only when its badge is also on the card", () => {
+  // The badge is on the card → the chip would repeat the same word.
+  assert.equal(isEditorialDuplicateTag("popular", { is_popular: true }), true);
+  assert.equal(isEditorialDuplicateTag("new", { is_new: true }), true);
+
+  // The tag exists but the badge does not → the chip carries the only
+  // mention, so it has to stay.
+  assert.equal(isEditorialDuplicateTag("popular", { is_popular: false }), false);
+  assert.equal(isEditorialDuplicateTag("new", {}), false);
+
+  // Real dietary tags are never editorial duplicates.
+  assert.equal(isEditorialDuplicateTag("vegan", { is_popular: true }), false);
+  assert.equal(isEditorialDuplicateTag("gluten_free", { is_new: true }), false);
 });

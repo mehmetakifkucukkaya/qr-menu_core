@@ -22,6 +22,37 @@ export interface DietaryTagOption {
 
 const EXCLUDED_TAG_CODES = new Set(["popular", "new"]);
 
+/** The editorial flags a menu item carries, as they arrive in the public
+ *  payload (`is_featured` / `is_popular` / `is_new`). */
+export interface EditorialFlags {
+  is_popular?: boolean;
+  is_new?: boolean;
+}
+
+/** Dietary-tag code → the editorial flag that renders the SAME word on the
+ *  card. The tenant's catalogue models "popular" / "new" both as a dietary
+ *  tag and as an editorial flag, so an item can carry both at once. */
+const EDITORIAL_TAG_FLAGS: Record<string, keyof EditorialFlags> = {
+  popular: "is_popular",
+  new: "is_new",
+};
+
+/**
+ * True when the dietary tag would repeat an editorial badge that is
+ * already on the card ("Popüler" next to "Popüler").
+ *
+ * Only the PAIR is a duplicate: a tenant can tag a dish "popular" without
+ * raising the `is_popular` flag, and in that case the chip is the only
+ * place the information appears — so it must stay.
+ */
+export function isEditorialDuplicateTag(
+  code: string,
+  flags: EditorialFlags,
+): boolean {
+  const flag = EDITORIAL_TAG_FLAGS[code];
+  return flag !== undefined && flags[flag] === true;
+}
+
 /**
  * Return only dietary tags that actually appear on at least one dish in the
  * menu, excluding "popular" / "new" which are already surfaced as card badges.
